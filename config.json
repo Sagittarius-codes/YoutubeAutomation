@@ -1,47 +1,274 @@
 {
- "channel": "Bitsnlogic",
+ "channel": "LogicWeird",
  "myChannel": "@AmanKumar-kz1rn",
- "niche": "hidden reasons behind everyday technology, explained simply for non-programmers",
- "audience": "curious people 16-35 who use tech daily but are not engineers",
+ "niche": "viral curiosity shorts: any genre, as long as the story is worth stopping for",
+ "audience": "16-34 year olds who scroll short-form and stop for a claim they cannot explain",
+
+ "genres": {
+  "_note": "The pipeline is genre-agnostic. mode: rotate = cycle the order, score = pick by measured performance (with exploration), fixed = always genres.fixed.",
+  "mode": "rotate",
+  "weightByPerformance": true,
+  "fixed": "",
+  "order": ["psychology", "money", "survival", "history", "science", "health", "space", "animals", "tech", "food", "geography", "business"],
+  "explore": 2,
+  "_explore": "How many extra genres research watches each run so strategy can switch to whatever is actually going viral.",
+  "packs": [
+   {
+    "id": "psychology",
+    "label": "Psychology & human behaviour",
+    "niche": "dark psychology, cognitive biases and the social tricks people run without knowing",
+    "audience": "16-30, convinced they are immune to manipulation and desperate to prove it",
+    "tone": "calm, clinical, slightly unsettling. Never preachy.",
+    "voice": "am_michael",
+    "mood": "dark",
+    "looks": ["neon-noir", "cinema-warm"],
+    "formats": ["myth-bust", "list", "story", "pov", "test"],
+    "hookStyles": ["Myth", "Personal-claim", "Question", "Shock-number"],
+    "searches": ["psychology tricks shorts", "dark psychology facts", "cognitive bias explained", "why people do that psychology", "manipulation tactics shorts"],
+    "keywords": ["psych", "brain", "mind", "bias", "manipulat", "persuad", "habit", "memory", "emotion", "fear", "ly", "lie", "conform", "crowd", "narciss", "introvert", "anxiety", "toxic", "attachment", "gaslight", "charisma", "confidence", "body language", "behaviour", "behavior", "stress", "trauma", "attention"]
+   },
+   {
+    "id": "money",
+    "label": "Money & hidden economics",
+    "niche": "hidden fees, money psychology and how money actually moves",
+    "audience": "18-35, broke or getting by, angry at the system and curious how it works",
+    "tone": "blunt, numbers-first, faintly outraged",
+    "voice": "bm_george",
+    "mood": "dark",
+    "looks": ["data-grid", "neon-noir"],
+    "formats": ["reveal", "myth-bust", "list", "story"],
+    "hookStyles": ["Shock-number", "Myth", "Question", "Personal-claim"],
+    "searches": ["money hidden truth shorts", "why you are broke explained", "hidden fees explained", "how banks make money", "rich people money secrets"],
+    "keywords": ["money", "bank", "banking", "tax", "fee", "fees", "salary", "wage", "debt", "loan", "credit", "inflation", "rent", "price", "pricing", "cost", "costs", "expensive", "cheap", "cheaper", "discount", "shipping", "refund", "bill", "bills", "billionaire", "rich", "poor", "invest", "stock", "crypto", "insurance", "subscription", "tip", "tipping", "economy", "profit", "income", "broke", "wealth", "cash"]
+   },
+   {
+    "id": "survival",
+    "label": "Survival & extremes",
+    "niche": "what actually happens in survival situations, disasters and extreme human limits",
+    "audience": "16-30, loves 'what would I do' scenarios and body-horror facts",
+    "tone": "urgent, second person, present tense",
+    "voice": "am_puck",
+    "mood": "epic",
+    "looks": ["cinema-warm", "neon-noir"],
+    "formats": ["scenario", "list", "story", "myth-bust"],
+    "hookStyles": ["Scenario", "Shock-number", "Challenge", "Question"],
+    "searches": ["survival facts shorts", "what happens if survival", "how to survive disaster", "extreme survival explained", "danger facts shorts"],
+    "keywords": ["surviv", "disaster", "earthquake", "flood", "fire", "tsunami", "hurricane", "avalanche", "wilderness", "lost", "rescue", "emergency", "danger", "deadly", "poison", "venom", "drown", "freez", "hypothermia", "starv", "thirst", "shelter", "escape", "trapped", "altitude", "shark", "snake", "bear", "plane", "flight", "crash", "stranded", "signal", "radio", "raft", "cold", "heat", "smoke", "oxygen", "engine"]
+   },
+   {
+    "id": "history",
+    "label": "History with a twist",
+    "niche": "forgotten history, historical crimes and the version of events you were not taught",
+    "audience": "18-35, history-curious, loves a 'they lied to you' reveal",
+    "tone": "documentary narrator with a raised eyebrow",
+    "voice": "am_fenrir",
+    "mood": "epic",
+    "looks": ["cinema-warm", "paper-ink"],
+    "formats": ["story", "reveal", "myth-bust", "timeline"],
+    "hookStyles": ["Story", "Myth", "Shock-number", "Personal-claim"],
+    "searches": ["forgotten history shorts", "history they lied about", "historical mystery explained", "ancient history facts shorts", "history twist shorts"],
+    "keywords": ["histor", "ancient", "centur", "war", "empire", "king", "queen", "pharaoh", "roman", "greek", "medieval", "colonial", "revolution", "assassin", "spy", "plague", "pyramid", "archaeolog", "artifact", "treaty", "battle", "soldier", "189", "190", "191", "192", "193", "194"]
+   },
+   {
+    "id": "science",
+    "label": "Science that breaks your brain",
+    "niche": "physics, chemistry and biology surprises that make the everyday world look fake",
+    "audience": "16-30, science-curious, shares 'mind blown' facts",
+    "tone": "wonder plus precision, no hand-waving",
+    "voice": "am_fenrir",
+    "mood": "curious",
+    "looks": ["data-grid", "neon-noir"],
+    "formats": ["explainer", "myth-bust", "list", "experiment"],
+    "hookStyles": ["Shock-number", "Myth", "Question", "Experiment"],
+    "searches": ["science facts shorts", "physics explained simply", "mind blowing science facts", "why does this happen science", "science myth explained"],
+    "keywords": ["physic", "chemistr", "biolog", "quantum", "atom", "molecul", "gravity", "light", "sound", "wave", "temperature", "heat", "metal", "water", "oxygen", "carbon", "electron", "magnet", "radioactiv", "evolution", "cell", "dna", "bacteria", "virus", "experiment", "scientist", "study", "research"]
+   },
+   {
+    "id": "health",
+    "label": "Body & health myths",
+    "niche": "what your body is actually doing, and the health advice that is wrong",
+    "audience": "18-35, health-anxious, sleeps badly, wants a simple answer",
+    "tone": "reassuring but blunt, evidence-first, never medical advice",
+    "voice": "af_heart",
+    "mood": "curious",
+    "looks": ["paper-ink", "data-grid"],
+    "formats": ["myth-bust", "list", "explainer", "test"],
+    "hookStyles": ["Myth", "Question", "Shock-number", "Personal-claim"],
+    "searches": ["health myth shorts", "what happens to your body", "sleep facts explained", "food health truth", "doctor myth shorts"],
+    "keywords": ["sleep", "body", "health", "doctor", "medic", "vitamin", "protein", "sugar", "salt", "calorie", "diet", "weight", "fat", "muscle", "heart", "blood", "brain", "skin", "hair", "teeth", "eye", "gut", "immune", "stress", "caffeine", "alcohol", "smok", "exercise", "posture", "breath"]
+   },
+   {
+    "id": "space",
+    "label": "Space & scale",
+    "niche": "space facts that break your sense of scale and survival",
+    "audience": "14-30, sci-fi fans, loves existential dread in 30 seconds",
+    "tone": "awe, then a quiet threat",
+    "voice": "am_michael",
+    "mood": "epic",
+    "looks": ["neon-noir", "data-grid"],
+    "formats": ["explainer", "list", "scenario", "myth-bust"],
+    "hookStyles": ["Shock-number", "Scenario", "Question", "Myth"],
+    "searches": ["space facts shorts", "universe scale explained", "what happens in space", "astronomy mind blowing", "nasa facts shorts"],
+    "keywords": ["space", "nasa", "planet", "moon", "mars", "sun", "star", "galaxy", "universe", "black hole", "asteroid", "orbit", "astronaut", "gravity", "light year", "solar", "cosmic", "telescope", "jupiter", "saturn", "venus", "mercury", "pluto", "comet", "supernova", "vacuum"]
+   },
+   {
+    "id": "animals",
+    "label": "Animals that should not exist",
+    "niche": "animal abilities that sound fake and the reason evolution built them",
+    "audience": "14-32, animal-content native, comments 'nature is metal'",
+    "tone": "wide-eyed, fast, a bit funny",
+    "voice": "am_puck",
+    "mood": "uplift",
+    "looks": ["paper-ink", "cinema-warm"],
+    "formats": ["list", "explainer", "myth-bust", "story"],
+    "hookStyles": ["Shock-number", "Myth", "Question", "Story"],
+    "searches": ["animal facts shorts", "crazy animal abilities", "nature facts shorts", "animal explained", "wild animal facts"],
+    "keywords": ["animal", "octopus", "shark", "spider", "snake", "bird", "insect", "ant", "bee", "frog", "fish", "whale", "dolphin", "elephant", "cat", "dog", "wolf", "bear", "tiger", "lion", "eagle", "penguin", "jellyfish", "crocodile", "bat", "evolution", "species", "predator", "venom"]
+   },
+   {
+    "id": "tech",
+    "label": "Hidden tech",
+    "niche": "hidden reasons behind everyday technology, explained simply for non-programmers",
+    "audience": "curious people 16-35 who use tech daily but are not engineers",
+    "tone": "insider explaining a trick, never condescending",
+    "voice": "am_fenrir",
+    "mood": "curious",
+    "looks": ["neon-noir", "data-grid"],
+    "formats": ["explainer", "myth-bust", "reveal", "list"],
+    "hookStyles": ["Myth", "Question", "Shock-number", "Reveal"],
+    "searches": ["why does technology work this way", "hidden reason everyday tech", "how does it actually work tech", "tech facts nobody tells you", "computer myth busted"],
+    "keywords": ["tech", "technology", "phone", "smartphone", "iphone", "android", "computer", "laptop", "internet", "wifi", "battery", "charging", "chip", "processor", "gpu", "ai", "app", "password", "screen", "pixel", "code", "software", "algorithm", "camera", "bluetooth", "usb", "router", "sim", "gps", "email", "search", "download", "streaming"]
+   },
+   {
+    "id": "food",
+    "label": "What is actually in your food",
+    "niche": "food industry tricks, labels that lie and why things taste the way they do",
+    "audience": "18-35, cooks or eats out, loves a gross reveal",
+    "tone": "conspiratorial, sensory, specific",
+    "voice": "af_bella",
+    "mood": "uplift",
+    "looks": ["paper-ink", "cinema-warm"],
+    "formats": ["reveal", "myth-bust", "list", "explainer"],
+    "hookStyles": ["Myth", "Shock-number", "Question", "Reveal"],
+    "searches": ["food industry secrets shorts", "what is really in your food", "food label truth", "why food tastes like that", "food myth shorts"],
+    "keywords": ["food", "eat", "eating", "sugar", "salt", "fat", "oil", "flavour", "flavor", "taste", "label", "ingredient", "preservative", "additive", "colour", "color", "chocolate", "coffee", "milk", "meat", "bread", "fast food", "supermarket", "restaurant", "menu", "expired", "freez", "packag", "farm", "crop"]
+   },
+   {
+    "id": "geography",
+    "label": "Places with impossible rules",
+    "niche": "borders, maps and places where normal rules do not apply",
+    "audience": "16-32, map-curious, loves 'that cannot be real'",
+    "tone": "dry, precise, deadpan funny",
+    "voice": "bm_george",
+    "mood": "curious",
+    "looks": ["data-grid", "paper-ink"],
+    "formats": ["list", "reveal", "explainer", "story"],
+    "hookStyles": ["Question", "Shock-number", "Myth", "Story"],
+    "searches": ["geography facts shorts", "weird borders explained", "places with strange rules", "map facts shorts", "country facts shorts"],
+    "keywords": ["countr", "border", "map", "cit", "island", "ocean", "sea", "river", "mountain", "desert", "forest", "village", "town", "state", "passport", "visa", "timezone", "latitude", "equator", "population", "capital", "territor", "enclave", "border", "road", "bridge", "tunnel"]
+   },
+   {
+    "id": "business",
+    "label": "How companies really work",
+    "niche": "brand tricks, business models and the failures nobody advertises",
+    "audience": "18-35, wants the trick behind the brand they use daily",
+    "tone": "sharp, analytical, slightly cynical",
+    "voice": "am_michael",
+    "mood": "dark",
+    "looks": ["data-grid", "neon-noir"],
+    "formats": ["reveal", "myth-bust", "story", "list"],
+    "hookStyles": ["Shock-number", "Myth", "Story", "Question"],
+    "searches": ["brand secrets shorts", "how companies make money", "business model explained", "company failure explained", "marketing tricks shorts"],
+    "keywords": ["company", "brand", "business", "startup", "ceo", "market", "marketing", "advertis", "customer", "product", "factory", "supply", "retail", "store", "mcdonald", "apple", "amazon", "nike", "coca", "netflix", "uber", "tesla", "ipo", "monopol", "franchise", "logo", "pricing", "subscription"]
+   }
+  ]
+ },
 
  "research": {
   "mode": "browser",
-  "_mode": "browser = Claude opens YouTube in Chrome and reads the pages (no key). api = YouTube Data API (needs YT_API_KEY).",
+  "_mode": "browser = open YouTube in Chrome and read the pages (no key). api = YouTube Data API (needs YT_API_KEY).",
   "showBrowser": false,
   "_showBrowser": "true = you see the Chrome window while it researches",
-  "_note": "Channels to always check. Leave empty and the agent discovers channels from the searches (saved in data/discovered-channels.json).",
   "channels": [],
-  "searches": ["why does technology work this way", "hidden reason everyday tech", "how does it actually work tech", "tech facts nobody tells you", "computer myth busted"],
   "maxDiscover": 4,
-  "maxPages": 14,
+  "maxPages": 16,
   "lastN": 30,
   "shortsOnly": true,
   "maxSeconds": 180,
-  "outlierMultiple": 3
+  "outlierMultiple": 2.5,
+  "minOutlierViews": 250000,
+  "_nicheKeywords": "Genres are tagged from each pack's keywords, so a viral outlier from any genre can win the day. blockKeywords always drops (things this pipeline cannot make).",
+  "blockKeywords": ["vlog", "unboxing", "giveaway", "meme", "reaction", "prank", "shayari", "bhajan", "prayer", "gameplay", "esports", "minecraft", "fortnite", "roblox", "pubg", "freefire", "gta", "trailer", "lyrical", "status", "compilation", "asmr", "podcast", "interview", "livestream", "news"],
+  "denyKeywords": [],
+  "allowKeywords": []
  },
 
- "script": { "targetSeconds": 55, "minWords": 170, "maxWords": 210, "maxRewrites": 2 },
+ "script": {
+  "targetSeconds": 34,
+  "minWords": 88,
+  "maxWords": 112,
+  "minLines": 9,
+  "maxLines": 14,
+  "maxRewrites": 2,
+  "maxCritiqueRounds": 2,
+  "minScore": 7,
+  "_beats": "Every script is written on this retention skeleton. The renderer uses the beats for layouts and audio cues.",
+  "beats": ["hook", "stakes", "escalate", "escalate", "interrupt", "mechanism", "mechanism", "payoff", "twist", "loop"]
+ },
 
  "styles": [
-  { "name": "box-world", "flags": {} },
-  { "name": "box-world neon", "flags": { "neon": true } },
-  { "name": "box-world chapters", "flags": { "progress": true, "chapters": true } }
+  { "name": "neon-noir", "look": "neon-noir" },
+  { "name": "data-grid", "look": "data-grid" },
+  { "name": "cinema-warm", "look": "cinema-warm" },
+  { "name": "paper-ink", "look": "paper-ink" }
  ],
 
  "video": {
-  "project": "../tech-shorts",
-  "voice": "af_heart",
-  "maxFixRounds": 2
+  "_project": "Optional. Set this to a tech-shorts checkout to hand rendering to that Remotion build instead of the built-in engine.",
+  "maxFixRounds": 2,
+  "size": "1080x1920",
+  "fps": 30,
+  "_sampleFps": "Animated frames drawn per second. Keep it equal to fps: a lower value duplicates frames and looks choppy.",
+  "sampleFps": 30,
+  "crf": 18,
+  "tts": {
+   "_engine": "kokoro = local neural voice, offline, no key (recommended). sapi = the Windows built-in voice.",
+   "engine": "kokoro",
+   "kokoro": {
+    "_voice": "Default voice; a genre pack can override it. Male US: am_fenrir, am_michael, am_puck. Male UK: bm_george. Female: af_heart, af_bella.",
+    "voice": "am_fenrir",
+    "_speed": "1 = the model's own pace. 1.04-1.12 is more energetic for short-form.",
+    "speed": 1.06,
+    "_eq": "Per-line voice chain: remove rumble, de-ess the sibilance, add presence, control dynamics, then level it.",
+    "eq": "highpass=f=80,deesser=i=0.4,equalizer=f=200:t=q:w=1.2:g=1.5,equalizer=f=3200:t=q:w=1.0:g=2.5,equalizer=f=7200:t=q:w=1.2:g=1.5,acompressor=threshold=-20dB:ratio=3:attack=4:release=140,loudnorm=I=-16:TP=-2:LRA=8"
+   },
+   "sapi": {
+    "voice": "Zira",
+    "rate": 1,
+    "pitch": 0.92,
+    "speed": 1.04,
+    "eq": "highpass=f=90,bass=g=4:f=140,treble=g=2:f=5000,acompressor=threshold=-18dB:ratio=2.5:attack=8:release=120,loudnorm=I=-16:TP=-2:LRA=8"
+   }
+  },
+  "audio": {
+   "_music": "A synthesized bed per mood, generated from scratch (no downloads). Drop your own licensed tracks in assets/music/<mood>/ and they are used instead.",
+   "music": { "enabled": true, "gain": 0.16, "duck": 0.72, "bpm": 0, "mood": "auto" },
+   "sfx": { "enabled": true, "whoosh": 0.3, "impact": 0.34, "riser": 0.22, "drop": 0.3 },
+   "master": { "lufs": -14, "peak": -1.0 },
+   "rate": 44100
+  }
  },
 
  "publish": {
   "platforms": ["youtube"],
   "postTime": "00:00",
   "notBefore": "2026-12-12",
-  "_notBefore": "First day the agent may schedule (e08-e20 already fill the calendar up to 11 Dec). Each new video takes the next free day.",
-  "_postTime": "Local time the video goes public. The reel uses 19:00 (when followers are most active). You chose 12:00 AM before.",
+  "_notBefore": "Earliest day the agent may schedule an upload. Each new video then takes the next free day after that.",
+  "_postTime": "Local time the video goes public.",
   "madeForKids": false,
-  "requireApproval": true
+  "requireApproval": true,
+  "autoUpload": false,
+  "_autoUpload": "false = do not upload or schedule on YouTube; the agent leaves a ready-to-upload pack in data/videos/upload-queue."
  },
 
  "reply": {
@@ -59,5 +286,5 @@
   "flopMultiple": 0.5
  },
 
- "models": { "text": "sonnet", "video": "opus" }
+ "models": { "text": "accounts/fireworks/models/glm-5p3-flash", "video": "accounts/fireworks/models/kimi-k3" }
 }

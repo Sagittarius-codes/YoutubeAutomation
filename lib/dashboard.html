@@ -14,7 +14,8 @@ h1 b{color:var(--claude)}
 .pill{font-size:12px;padding:3px 9px;border-radius:99px;background:var(--card2);color:var(--mute);border:1px solid var(--line);white-space:nowrap}
 .pill.on{color:var(--ok);border-color:#2b5d40}.pill.off{color:var(--bad);border-color:#5d2b33}
 header .sp{flex:1}
-select,button{font:inherit;color:var(--ink);background:var(--card2);border:1px solid var(--line);border-radius:8px;padding:6px 11px;cursor:pointer}
+select,button,textarea{font:inherit;color:var(--ink);background:var(--card2);border:1px solid var(--line);border-radius:8px;padding:6px 11px;cursor:pointer}
+textarea{width:100%;resize:vertical;margin:6px 0;cursor:text}
 button:hover{border-color:var(--claude)}button.primary{background:var(--claude);border-color:var(--claude);color:#1a0d08;font-weight:700}
 button:disabled{opacity:.45;cursor:default}
 #stage{position:fixed;inset:56px 0 150px 0;overflow:hidden;cursor:grab;background-image:radial-gradient(var(--dot) 1.2px,transparent 1.2px);background-size:22px 22px}
@@ -75,7 +76,7 @@ h1{white-space:nowrap}
   <span class="pill on" id="k-br">Browser research</span>
   <span class="pill" id="k-yt">YouTube API</span>
   <span class="pill" id="k-login">YouTube login</span>
-  <span class="pill" id="k-tg">Telegram</span>
+  <span class="pill" id="k-appr">Approvals</span>
   <span class="sp"></span>
   <select id="date" title="Daily run"></select>
   <button id="b-plan" title="Research → fact-checked script (cheap)">Plan</button>
@@ -102,7 +103,7 @@ const N = [
   {id:"video",   x:1030,y:400, t:"Video agent", ic:"🎬", ai:1, d:"Voice, music, scenes, captions"},
   {id:"framecheck",x:770,y:400,t:"Frame check", ic:"🖼️", ai:1, d:"Spots broken frames, fixes, renders"},
   {id:"cover",   x:510, y:400, t:"Cover + caption", ic:"🏷️", ai:1, d:"Best frame, title, tags"},
-  {id:"approval",x:250, y:400, t:"You tap yes", ic:"📱", d:"Telegram Approve / Edit"},
+  {id:"approval",x:250, y:400, t:"You tap yes", ic:"✅", d:"Approve here, or with the CLI"},
   {id:"publish", x:40,  y:560, t:"Post", ic:"🚀", d:"Scheduled YouTube upload"},
   {id:"reply",   x:300, y:640, t:"Reply agent", ic:"💬", ai:1, d:"Answers comments in your voice"},
   {id:"analytics",x:560,y:560, t:"Analytics agent", ic:"📊", ai:1, d:"After 3 days: views, shares, subs"},
@@ -224,7 +225,9 @@ function render(){
     el.classList.toggle("sel",sel===n.id);}
   drawWires(st);
   const k=(id,on)=>{const e=document.getElementById(id);e.classList.toggle("on",on);e.classList.toggle("off",!on)};
-  k("k-yt",S.keys.youtubeKey);k("k-login",S.keys.youtubeLogin);k("k-tg",S.keys.telegram);
+  k("k-yt",S.keys.youtubeKey);k("k-login",S.keys.youtubeLogin);
+  const ap=document.getElementById("k-appr"),waiting=S.keys.approvals||0;
+  ap.textContent=waiting?`⏳ ${waiting} to approve`:"Approvals";ap.classList.toggle("on",!!waiting);ap.classList.toggle("off",false);
   const ds=document.getElementById("date");const opts=[...S.runs].reverse();
   if(ds.options.length!==opts.length)ds.innerHTML=opts.map(d=>`<option>${d}</option>`).join("");ds.value=S.date;
   const L=document.getElementById("log"),atBottom=L.scrollTop+L.clientHeight>=L.scrollHeight-10;
@@ -236,7 +239,7 @@ function render(){
 async function poll(){try{S=await (await fetch("/api/state"+(pinnedDate?"?date="+pinnedDate:""))).json();render()}catch{}}
 document.getElementById("date").onchange=e=>{pinnedDate=e.target.value===S.runs.at(-1)?null:e.target.value;poll()};
 for(const c of["plan","run","tick"])document.getElementById("b-"+c).onclick=async()=>{
-  if(c==="run"&&!confirm("Start the full pipeline? The video step uses the most Claude usage (about 20-40 min)."))return;
+  if(c==="run"&&!confirm("Start the full pipeline? The video step takes 20-40 minutes."))return;
   await fetch("/api/cmd?c="+c,{method:"POST"});setTimeout(poll,800)};
 
 // ---- drawer ----
@@ -250,7 +253,7 @@ function fill(id,refresh){
   const none=t=>`<div class="empty">${t}</div>`;
   switch(id){
     case"trigger":h=`<div class="k">Schedule</div><div class="item">Daily run at 06:00, tick every 30 min<br><small>Set up with: node agent.mjs schedule</small></div><div class="k">Run ${esc(r.date)}</div><div class="item">Done: ${esc(r.done.join(" → ")||"nothing yet")}</div>`;break;
-    case"research":h=`<div class="k">Mode</div><div class="item">${S.config.mode==="api"?"YouTube Data API":"Claude browsing YouTube in Chrome"}</div>`+
+    case"research":h=`<div class="k">Mode</div><div class="item">${S.config.mode==="api"?"YouTube Data API":"Chrome reads YouTube directly (no AI in this step)"}</div>`+
       `<div class="k">Outliers (${(r.outliers||[]).length})</div>`+((r.outliers||[]).map(o=>`<div class="item"><a href="${esc(o.url||("https://youtube.com/watch?v="+o.id))}" target="_blank">${esc(o.title)}</a><br><small>${esc(o.channel)} · ${o.views.toLocaleString()} views vs normal ${(o.channelNormal||0).toLocaleString()} · <b>${o.multiple}×</b></small></div>`).join("")||none("No outliers this run."))+
       ((r.channelsChecked||[]).length?`<div class="k">Channels checked</div>`+r.channelsChecked.map(c=>`<div class="item">${esc(c.handle)}<br><small>${c.shortsSeen} Shorts read · normal ${c.median.toLocaleString()} views</small></div>`).join(""):"")+
       ((S.discovered||[]).length?`<div class="k">Discovered channels (${S.discovered.length})</div>`+S.discovered.map(d=>`<div class="item">${esc(d.handle)}<br><small>${esc(d.why)}</small></div>`).join(""):"")+
@@ -262,10 +265,10 @@ function fill(id,refresh){
     case"factcheck":{const f=r.factcheck;h=f?`<div class="k">Result</div><div class="item">${f.pass||!f.flags.some(x=>x.severity==="major")?"✅ Passed":"❌ Flagged"}</div>`+(f.flags.length?`<div class="k">Flags</div>`+f.flags.map(x=>`<div class="item"><span class="tag">${esc(x.severity||"")}</span> “${esc(x.line)}”<br><small>${esc(x.problem)}</small><br>→ ${esc(x.fix)}</div>`).join(""):"")+
       `<div class="k">Sources</div>`+f.sources.map(s=>`<div class="item"><small>${/^https?:/.test(s)?`<a href="${esc(s)}" target="_blank">${esc(s)}</a>`:esc(s)}</small></div>`).join(""):none("Not run yet.");break;}
     case"style":h=r.style?`<div class="item"><b>${esc(r.style.name)}</b><br><small>flags: ${esc(JSON.stringify(r.style.flags))}</small></div>`:none("Not picked yet.");break;
-    case"video":h=r.episode?`<div class="item">Episode <b>${esc(r.episode)}</b>, built in tech-shorts</div>`+(S.sheet?`<div class="k">Contact sheet</div><a href="${media(S.sheet)}&v=${S.sheetTime}" target="_blank"><img class="full" src="${media(S.sheet)}&v=${S.sheetTime}"></a>`:""):none("Not built yet.");break;
+    case"video":h=r.episode?`<div class="item">Episode <b>${esc(r.episode)}</b>, ${r.renderer==="in-repo"?"rendered in this repo":"built in tech-shorts"}</div>`+(S.sheet?`<div class="k">Contact sheet</div><a href="${media(S.sheet)}&v=${S.sheetTime}" target="_blank"><img class="full" src="${media(S.sheet)}&v=${S.sheetTime}"></a>`:""):none("Not built yet.");break;
     case"framecheck":h=(r.log||[]).filter(l=>/framecheck/.test(l)).map(l=>`<div class="item"><small>${esc(l)}</small></div>`).join("")+(r.videoFile?`<div class="k">Final video</div><video class="full" controls preload="metadata" src="${media(r.videoFile)}"></video>`:none("Not rendered yet."));break;
     case"cover":h=r.meta?`<div class="k">Title</div><div class="item"><b>${esc(r.meta.title)}</b></div><div class="k">Description</div><div class="item" style="white-space:pre-wrap">${esc(r.meta.description)}</div><div class="k">Tags</div><div class="item">${r.meta.tags.map(t=>`<span class="tag">${esc(t)}</span>`).join(" ")}</div><div class="k">Pinned comment</div><div class="item">${esc(r.meta.pinnedComment)}</div>`+(r.coverFile?`<div class="k">Cover</div><img class="full" style="max-width:240px" src="${media(r.coverFile)}">`:""):none("Not written yet.");break;
-    case"approval":h=r.approved?`<div class="item">✅ Approved</div>`:r.asked?`<div class="item">Waiting for you. Posts at ${esc(S.config.postTime)}.</div><button class="primary" id="appr">✅ Approve ${esc(r.episode)}</button>`+(r.videoFile?`<video class="full" controls preload="metadata" src="${media(r.videoFile)}"></video>`:""):none("Asks you once the video is ready.");break;
+    case"approval":h=r.approved?`<div class="item">✅ Approved</div>`:r.asked?`<div class="item">Waiting for you. Posts at ${esc(S.config.postTime)}.</div><button class="primary" id="appr">✅ Approve ${esc(r.episode)}</button><div class="k">Not right? Say what to change</div><textarea id="editNote" rows="3" placeholder="e.g. make line 0 punchier, cut the third claim"></textarea><button id="editBtn">✏️ Request edit</button>`+(r.videoFile?`<video class="full" controls preload="metadata" src="${media(r.videoFile)}"></video>`:""):none("Asks you once the video is ready.");break;
     case"publish":h=r.youtubeId?`<div class="item">Scheduled <a href="https://youtube.com/shorts/${r.youtubeId}" target="_blank">youtube.com/shorts/${r.youtubeId}</a></div>`:(S.keys.youtubeLogin?none("Not posted yet."):`<div class="item">⚠️ Not signed in. Run <code>node agent.mjs login</code>. Uploads from an unverified Google project stay Private until the API audit passes.</div>`);
       h+=`<div class="k">Posted by the agent (${S.posted.length})</div>`+[...S.posted].reverse().map(p=>`<div class="item">${esc(p.episode)} · ${esc(p.title)}<br><small>${new Date(p.postAt).toLocaleString()} · ${esc(p.style)}</small></div>`).join("");break;
     case"reply":h=`<div class="k">Replies (${S.replyDrafts.length})</div>`+([...S.replyDrafts].reverse().slice(0,40).map(d=>`<div class="item"><small>${esc(d.video)}</small><br>💬 ${esc(d.comment)}<br>↳ ${esc(d.reply)} <span class="tag">${d.posted?"posted":"draft"}</span></div>`).join("")||none("No comments handled yet."));break;
@@ -276,6 +279,7 @@ function fill(id,refresh){
   if(refresh&&h===lastHTML)return; // don't reset a playing video every poll
   lastHTML=h;document.getElementById("dr-b").innerHTML=h;
   const a=document.getElementById("appr");if(a)a.onclick=async()=>{await fetch("/api/approve?ep="+r.episode,{method:"POST"});await fetch("/api/cmd?c=tick",{method:"POST"});poll()};
+  const eb=document.getElementById("editBtn");if(eb)eb.onclick=async()=>{const t=document.getElementById("editNote"),note=((t&&t.value)||"").trim();if(!note)return;await fetch("/api/edit?ep="+r.episode+"&note="+encodeURIComponent(note),{method:"POST"});if(t)t.value="";poll()};
 }
 addEventListener("keydown",e=>{if(e.key==="Escape")close()});
 fit();poll();setInterval(poll,2000);

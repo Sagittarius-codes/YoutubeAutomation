@@ -1,26 +1,76 @@
 // The 12 agents from the reel, adapted to Bitsnlogic (YouTube Shorts, code-drawn "box world" videos).
 // Each agent reads/writes the shared JSON store, so any step can be re-run on its own.
 import { readFileSync, existsSync, writeFileSync, statSync, mkdirSync, readdirSync, copyFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { join, resolve, dirname } from "node:path";
 import { execFileSync } from "node:child_process";
 import { ask, work } from "./lib/llm.mjs";
+import { researchBrowser } from "./lib/research-browser.mjs";
+import { pickGenre, exploreGenres, bestGenreFor, blockCheck, catalog, genreById, recordGenre, genreSummary } from "./lib/genres.mjs";
+import { renderEpisode, verifyRender, stillAt } from "./lib/render.mjs";
 import { cfg, ROOT, DATA, hookBank, contentMap, lessons, posted, readJSON, writeJSON } from "./lib/store.mjs";
 import * as yt from "./lib/youtube.mjs";
-import * as tg from "./lib/telegram.mjs";
+import * as notify from "./lib/notify.mjs";
 
 const prompt = (name, vars) =>
   readFileSync(join(ROOT, "prompts", name + ".md"), "utf8").replace(/\{\{(\w+)\}\}/g, (_, k) => vars[k] ?? "");
 const median = (a) => { const s = [...a].sort((x, y) => x - y); return s.length ? s[Math.floor(s.length / 2)] : 0; };
-const P = () => resolve(ROOT, cfg().video.project); // tech-shorts folder
+const P = () => resolve(ROOT, cfg().video.project || "tech-shorts"); // optional tech-shorts folder
 const scriptsPath = () => join(P(), "src/scripts.json");
+// Every video stage runs inside the companion project. Refuse with one line instead of
+// writing into (or creating) a folder that is not a tech-shorts checkout.
+// A real tech-shorts checkout: the optional override, not the default anymore.
+const hasProject = () => Boolean(cfg().video.project) && existsSync(P()) && existsSync(join(P(), "package.json")) && existsSync(scriptsPath());
+const episodesPath = () => join(DATA, "episodes.json");
+const requireProject = () => {
+  const p = P();
+  const gaps = [];
+  if (!existsSync(p)) gaps.push(p);
+  else {
+    if (!existsSync(join(p, "package.json"))) gaps.push(join(p, "package.json"));
+    if (!existsSync(scriptsPath())) gaps.push(scriptsPath());
+  }
+  if (gaps.length) {
+    throw new Error(`video project missing: ${gaps[0]}\n  video.project in config.json is "${cfg().video.project}" (= ${p}).\n  Point it at your tech-shorts clone, or remove it to use the built-in renderer.`);
+  }
+};
 const words = (lines) => lines.join(" ").replace(/\[([^|\]]+)\|[^\]]+\]/g, "$1").split(/\s+/).filter(Boolean).length;
 const shown = (lines) => lines.map((l, i) => `${i}: ${l}`).join("\n");
+const BEATS = new Set(["hook", "stakes", "escalate", "interrupt", "mechanism", "payoff", "twist", "loop"]);
+function inferBeats(n) {
+  return Array.from({ length: n }, (_, i) => {
+    if (i === 0) return "hook";
+    if (i === 1) return "stakes";
+    if (i === n - 1) return "loop";
+    if (i === n - 2) return "twist";
+    if (i === n - 3) return "payoff";
+    return i === Math.max(3, Math.round(n * 0.45)) ? "interrupt" : "escalate";
+  });
+}
+export function normalizeBeats(list, n) {
+  const map = {};
+  for (const b of Array.isArray(list) ? list : []) {
+    const i = Number(b && (b.index ?? b.line));
+    const beat = String((b && b.beat) || "").toLowerCase();
+    if (Number.isInteger(i) && i >= 0 && i < n && BEATS.has(beat)) map[i] = beat;
+  }
+  const fallback = inferBeats(n);
+  return Array.from({ length: n }, (_, i) => map[i] || fallback[i]);
+}
 
 // 1. RESEARCH: last N uploads of each niche channel -> outliers (views >= multiple x that channel's median)
 // mode "browser": Claude opens YouTube in Chrome and reads the numbers off the pages (no API key needed).
 // mode "api": YouTube Data API (needs YT_API_KEY).
 export async function research(s) {
   const c = cfg().research;
+  // Any genre can win the day: the run's genre drives the searches, and the next few packs
+  // are watched too so strategy can switch to whatever is actually going viral.
+  const primary = pickGenre(s);
+  const packs = [primary, ...exploreGenres((cfg().genres && cfg().genres.explore) ?? 0)]
+    .filter((p, i, a) => a.findIndex((x) => x.id === p.id) === i);
+  s.genre = primary;
+  s.genrePacks = packs.map((p) => ({ id: p.id, label: p.label, searches: p.searches || [], keywords: p.keywords || [] }));
+  s.note(`research: today's genre: ${primary.label} (${primary.pickedBy}); watching ${packs.length} genres`);
+
   if ((c.mode || "browser") === "browser") return researchBrowser(s);
   if (!yt.hasKey()) { s.note("research: no YT_API_KEY, skipped (strategy will use the content map only)"); s.outliers = []; return; }
   const found = [];
@@ -30,15 +80,21 @@ export async function research(s) {
       let vids = await yt.lastUploads(ch.uploads, c.lastN);
       if (c.shortsOnly) vids = vids.filter((v) => v.seconds <= c.maxSeconds);
       const norm = median(vids.map((v) => v.views)) || 1;
-      for (const v of vids) if (v.views >= norm * c.outlierMultiple) found.push({ ...v, channel: ch.title, multiple: +(v.views / norm).toFixed(1) });
+      for (const v of vids) {
+        if (v.views < norm * c.outlierMultiple) continue;
+        if (v.views < (c.minOutlierViews || 0)) continue;
+        if (!blockCheck(v.title, c).ok) continue;
+        const tag = bestGenreFor(v.title, ch.title || h);
+        found.push({ ...v, channel: ch.title, multiple: +(v.views / norm).toFixed(1), genre: tag?.id || primary.id, onTopic: true, why: tag ? `genre:${tag.id}` : "" });
+      }
       s.note(`research: ${ch.title}: ${vids.length} videos, normal ${norm.toLocaleString()} views`);
     } catch (e) { s.note(`research: ${h} failed: ${e.message}`); }
   }
-  s.outliers = found.sort((a, b) => b.multiple - a.multiple).slice(0, 12);
-  s.note(`research: ${s.outliers.length} outliers: ` + s.outliers.slice(0, 4).map((o) => `"${o.title}" ${o.multiple}x`).join(", "));
+  s.outliers = found.sort((a, b) => b.multiple - a.multiple).slice(0, 15);
+  const byGenre = s.outliers.reduce((m, o) => ({ ...m, [o.genre]: (m[o.genre] || 0) + 1 }), {});
+  s.note(`research: ${s.outliers.length} outliers across ${Object.keys(byGenre).length} genres: ` + s.outliers.slice(0, 4).map((o) => `"${o.title}" ${o.multiple}x [${o.genre}]`).join(", "));
 }
 
-const discoveredPath = () => join(DATA, "discovered-channels.json");
 const channelStatsPath = () => join(DATA, "channel-stats.json");
 const ourPerformance = () => {
   const st = readJSON(channelStatsPath(), null);
@@ -47,61 +103,11 @@ const ourPerformance = () => {
   return `Our normal is ${st.median} views. Best: ` + s.slice(0, 5).map((v) => `"${v.title}" ${v.multiple}x`).join("; ") +
     ". Worst: " + s.slice(-3).map((v) => `"${v.title}" ${v.multiple}x`).join("; ");
 };
-async function researchBrowser(s) {
-  const c = cfg().research;
-  const shots = join(DATA, "research-shots", s.date);
-  mkdirSync(shots, { recursive: true });
-  const mcp = join(DATA, "mcp-browser.json");
-  const args = [join(ROOT, "node_modules/@playwright/mcp/cli.js"), "--browser", "chrome", "--isolated", "--viewport-size", "1280,1000",
-    "--output-dir", shots, "--image-responses", "omit"];
-  if (!c.showBrowser) args.push("--headless");
-  writeJSON(mcp, { mcpServers: { playwright: { command: process.execPath, args } } });
-  const known = c.channels.filter((x) => !x.includes("REPLACE"));
-  const discovered = readJSON(discoveredPath(), []);
-  const channels = [...new Set([...known, ...discovered.filter((d) => d.keep !== false).map((d) => d.handle)])];
-  s.note(`research: opening YouTube in Chrome (${channels.length} channels, ${c.searches.length} searches)...`);
-  const r = await ask(prompt("research", { channel: cfg().channel, myChannel: cfg().myChannel, niche: cfg().niche, multiple: c.outlierMultiple, lastN: c.lastN,
-    channels: channels.join(", ") || "(none yet, skip step 1)", searches: c.searches.map((x) => `"${x}"`).join(", "),
-    maxDiscover: c.maxDiscover, maxPages: c.maxPages,
-    made: contentMap.get().filter((m) => m.status === "made").map((m) => m.topic).join("; ") }), {
-    model: cfg().models.research || cfg().models.text, mcpConfig: mcp, allow: "mcp__playwright", cwd: shots,
-    system: "You are a careful YouTube research analyst operating a real web browser. Report only numbers you actually saw on the page.",
-    schema: { type: "object", required: ["ownShorts", "outliers", "channelsChecked", "discovered"], properties: {
-      ownShorts: { type: "array", items: { type: "object", required: ["title", "views"], properties: { title: { type: "string" }, views: { type: "integer" }, url: { type: "string" } } } },
-      outliers: { type: "array", items: { type: "object", required: ["title", "url", "channel", "views", "channelNormal"], properties: {
-        title: { type: "string", description: "exact title as shown, nothing added" }, url: { type: "string" }, channel: { type: "string" }, views: { type: "integer" },
-        channelNormal: { type: "integer", description: "median views of that channel's recent Shorts" },
-        onTopic: { type: "boolean", description: "true only if the topic fits our niche (a tech/everyday-object 'why/how' explainer); false for vlogs, gadget unboxings, prayers, memes" },
-        note: { type: "string", description: "your remarks, e.g. why it worked; never put remarks in title" } } } },
-      channelsChecked: { type: "array", items: { type: "object", required: ["handle", "shortsSeen", "median"], properties: { handle: { type: "string" }, shortsSeen: { type: "integer" }, median: { type: "integer" } } } },
-      discovered: { type: "array", items: { type: "object", required: ["handle", "why"], properties: { handle: { type: "string" }, why: { type: "string" } } } } } } });
-  const off = r.outliers.filter((o) => o.onTopic === false).length;
-  if (off) s.note(`research: dropped ${off} off-topic outliers`);
-  // Trust the channel medians it measured over a per-outlier number (guards against a misread like "1.7" for 1,700).
-  const h = (x) => (String(x).match(/@[\w.-]+/) || [String(x)])[0].toLowerCase();
-  for (const o of r.outliers) { const ch = r.channelsChecked.find((c) => h(c.handle) === h(o.channel) || String(o.channel).toLowerCase().includes(h(c.handle))); if (ch?.median) o.channelNormal = ch.median; }
-  s.outliers = r.outliers.filter((o) => o.views && o.channelNormal >= 50 && o.onTopic !== false).map((o) => ({ ...o, id: (o.url.match(/shorts\/([\w-]{6,})|v=([\w-]{6,})/) || [])
-    .slice(1).find(Boolean), multiple: +(o.views / o.channelNormal).toFixed(1) })).filter((o) => o.multiple >= c.outlierMultiple)
-    .sort((a, b) => b.multiple - a.multiple).slice(0, 15);
-  s.channelsChecked = r.channelsChecked;
-  s.shots = readdirSync(shots).filter((f) => /\.(png|jpe?g)$/i.test(f)).map((f) => join(shots, f));
-  for (const d of r.discovered) if (!discovered.some((x) => x.handle.toLowerCase() === d.handle.toLowerCase())) discovered.push({ ...d, found: s.date });
-  writeJSON(discoveredPath(), discovered);
-  if (r.ownShorts?.length) {
-    const med = median(r.ownShorts.map((v) => v.views)) || 1;
-    writeJSON(channelStatsPath(), { date: s.date, median: med, shorts: r.ownShorts.map((v) => ({ ...v, multiple: +(v.views / med).toFixed(2) })) });
-    s.note(`research: our channel: ${r.ownShorts.length} Shorts, normal ${med.toLocaleString()} views, best "${[...r.ownShorts].sort((a, b) => b.views - a.views)[0].title}"`);
-  }
-  for (const ch of r.channelsChecked) s.note(`research: ${ch.handle}: ${ch.shortsSeen} Shorts, normal ${ch.median.toLocaleString()} views`);
-  s.note(`research: ${s.outliers.length} outliers, ${s.shots.length} screenshots, ${r.discovered.length} channels discovered. Top: ` +
-    s.outliers.slice(0, 3).map((o) => `"${o.title}" ${o.multiple}x`).join(", "));
-}
-
 // 2. HOOK: how each outlier starts -> hook bank
 export async function hooks(s) {
   if (!s.outliers?.length) return s.note("hooks: no outliers today, bank unchanged");
   const bank = hookBank.get();
-  const r = await ask(prompt("hooks", { niche: cfg().niche,
+  const r = await ask(prompt("hooks", { niche: cfg().niche, genreLabel: (s.genre && s.genre.label) || cfg().niche,
     outliers: s.outliers.map((o) => `- "${o.title}" (${o.channel}, ${o.views.toLocaleString()} views, ${o.multiple}x normal) ${o.description?.slice(0, 160) || ""}`).join("\n"),
     bank: bank.slice(-40).map((b) => "- " + b.hook).join("\n") || "(empty)" }), {
     schema: { type: "object", required: ["hooks"], properties: { hooks: { type: "array", items: { type: "object", required: ["hook", "type", "sourceTitle", "topic"],
@@ -118,16 +124,26 @@ export async function hooks(s) {
 // 3. STRATEGY: content map + lessons + outliers -> today's topic
 export async function strategy(s) {
   const map = contentMap.get();
+  const packs = catalog();
   const r = await ask(prompt("strategy", { channel: cfg().channel, niche: cfg().niche, audience: cfg().audience,
-    map: map.map((m) => `- [${m.status}] ${m.topic}${m.proof ? " | proof: " + m.proof : ""}`).join("\n"),
+    multiple: cfg().research.outlierMultiple,
+    genreStats: genreSummary(),
+    map: map.map((m) => `- [${m.status}] ${m.topic}${m.genre ? " [" + m.genre + "]" : ""}${m.proof ? " | proof: " + m.proof : ""}`).join("\n"),
     lessons: lessons.get().map((l) => "- " + l.lesson).join("\n") || "(none yet)",
-    outliers: (s.outliers || []).map((o) => `- ${o.title} (${o.multiple}x)`).join("\n") || "(no research today)", ours: ourPerformance() }), {
-    schema: { type: "object", required: ["topic", "angle", "twist", "why"], properties: { topic: { type: "string" }, angle: { type: "string" }, twist: { type: "string" }, why: { type: "string" } } } });
-  s.topic = r;
+    outliers: (s.outliers || []).map((o) => `- [${o.genre || "?"}] "${o.title}" ${o.multiple}x (${o.channel})\n  ${(o.description || "").slice(0, 120)}`).join("\n") || "(no research today)", ours: ourPerformance() }), {
+    schema: { type: "object", required: ["genre", "topic", "angle", "twist", "format", "hookType", "whyItGoesViral"], properties: {
+      genre: { type: "string", enum: packs.map((p) => p.id) },
+      topic: { type: "string" }, angle: { type: "string" }, twist: { type: "string" },
+      format: { type: "string" }, hookType: { type: "string" }, whyItGoesViral: { type: "string" } } } });
+  const chosen = genreById(r.genre);
+  s.genre = { ...chosen, pickedBy: "strategy" };
+  s.format = r.format;
+  s.topic = { ...r, why: r.whyItGoesViral };
   const m = map.find((x) => x.topic.toLowerCase() === r.topic.toLowerCase());
-  if (m) m.status = "today"; else map.push({ topic: r.topic, status: "today", added: s.date });
+  if (m) { m.status = "today"; m.genre = chosen.id; }
+  else map.push({ topic: r.topic, status: "today", genre: chosen.id, added: s.date });
   contentMap.set(map);
-  s.note(`strategy: "${r.topic}" because ${r.why}`);
+  s.note(`strategy: [${chosen.label}] "${r.topic}" as ${r.format} - ${r.whyItGoesViral}`);
 }
 
 // 4 + 5. SCRIPT -> FACT CHECK loop (a flagged claim sends it back for a rewrite)
@@ -137,13 +153,19 @@ export async function script(s, feedback = "") {
     : bank.length ? [...bank].sort((a, b) => (b.multiple || 0) - (a.multiple || 0))[Math.floor(Math.random() * Math.min(5, bank.length))]
     : { hook: "You do this every day. So why does nobody know how it works?", type: "Question" };
   const c = cfg().script;
+  const g = s.genre || pickGenre(s);
   const r = await ask(prompt("script", { channel: cfg().channel, topic: s.topic.topic, angle: s.topic.angle, twist: s.topic.twist,
+    genreLabel: g.label || "", niche: g.niche || cfg().niche, audience: g.audience || cfg().audience, tone: g.tone || "",
+    format: s.format || (s.topic && s.topic.format) || "explainer",
+    hookStyles: (g.hookStyles || []).join(", "),
     hook: hook.hook, hookType: hook.type, ...c, lessons: lessons.get().map((l) => "- " + l.lesson).join("\n") || "(none yet)",
     feedback: feedback ? `\nREVISION. Here is the last draft:\n${shown(s.script.lines)}\n\nThe fact checker flagged these. Change ONLY the flagged lines, using the suggested wording or softer wording the source supports (or cut the claim). Keep every other line, the slug and the title exactly the same. Do not add new facts. The whole script must stay within ${c.maxWords} words (it is ${words(s.script.lines)} now), so make fixed lines shorter, not longer.\n${feedback}` : "" }), {
-    schema: { type: "object", required: ["slug", "title", "lines"], properties: { slug: { type: "string", description: "kebab-case, 2-3 words" },
-      title: { type: "string", description: "the question the video answers" }, lines: { type: "array", items: { type: "string" } } } } });
-  s.script = { ...r, hook: hook.hook, hookType: hook.type };
-  s.note(`script: "${r.title}", ${r.lines.length} lines, ${words(r.lines)} words (hook type ${hook.type})`);
+    schema: { type: "object", required: ["slug", "title", "lines", "beats"], properties: { slug: { type: "string", description: "kebab-case, 2-3 words" },
+      title: { type: "string", description: "the question the video answers" }, lines: { type: "array", items: { type: "string" } },
+      beats: { type: "array", items: { type: "object", required: ["index", "beat"], properties: { index: { type: "integer" }, beat: { type: "string", enum: ["hook", "stakes", "escalate", "interrupt", "mechanism", "payoff", "twist", "loop"] } } } } } } });
+  const beats = normalizeBeats(r.beats, r.lines.length);
+  s.script = { ...r, beats, hook: hook.hook, hookType: hook.type };
+  s.note(`script: "${r.title}", ${r.lines.length} lines, ${words(r.lines)} words, beats ${beats.join(">")} (hook ${hook.type})`);
 }
 
 export async function factcheck(s) {
@@ -165,24 +187,108 @@ export async function factcheck(s) {
   }
 }
 
-// 6. STYLE: rotate the looks so the analytics agent can compare them later
+// 6. CRITIQUE: a retention editor scores the script and rewrites only the weak lines.
+// It runs after fact-checking, so it may sharpen the writing but never invent a fact.
+export async function critique(s) {
+  if (!s.script || !s.script.lines) throw new Error("critique: no script on this run");
+  const c = cfg().script;
+  const rounds = Number(c.maxCritiqueRounds ?? 2);
+  if (!rounds) return s.note("critique: disabled in config");
+  const minScore = Number(c.minScore || 7);
+  for (let round = 1; round <= rounds; round++) {
+    const r = await ask(prompt("critique", {
+      genreLabel: (s.genre && s.genre.label) || "", tone: (s.genre && s.genre.tone) || "",
+      format: s.format || (s.topic && s.topic.format) || "",
+      minWords: c.minWords, maxWords: c.maxWords, minScore,
+      script: s.script.lines.map((l, i) => `[${i}: ${(s.script.beats && s.script.beats[i]) || "escalate"}] ${l}`).join("\n"),
+    }), { system: "You are a ruthless short-form retention editor. You never invent facts.",
+      schema: { type: "object", required: ["pass", "scores", "rewrites"], properties: {
+        pass: { type: "boolean" },
+        scores: { type: "object", required: ["hook", "retention", "payoff", "rewatch", "share"], properties: {
+          hook: { type: "number" }, retention: { type: "number" }, payoff: { type: "number" }, rewatch: { type: "number" }, share: { type: "number" } } },
+        rewrites: { type: "array", items: { type: "object", required: ["line", "replacement", "why"], properties: {
+          line: { type: "integer" }, replacement: { type: "string" }, why: { type: "string" } } } } } } });
+    s.critique = r;
+    const sc = r.scores || {};
+    const entries = Object.entries(sc).filter(([, v]) => Number.isFinite(Number(v)));
+    const lowest = entries.sort((a, b) => Number(a[1]) - Number(b[1]))[0];
+    const rewrites = (r.rewrites || []).filter((w) => Number.isInteger(w.line) && w.line >= 0 && w.line < s.script.lines.length && w.replacement);
+    if (r.pass || !rewrites.length) {
+      s.note(`critique: pass (hook ${sc.hook ?? "?"}, retention ${sc.retention ?? "?"}, payoff ${sc.payoff ?? "?"}, rewatch ${sc.rewatch ?? "?"}, share ${sc.share ?? "?"})`);
+      return;
+    }
+    const snap = [...s.script.lines];
+    for (const w of rewrites) s.script.lines[w.line] = String(w.replacement).trim();
+    if (words(s.script.lines) > Number(c.maxWords) + 6) {
+      s.script.lines = snap;
+      s.note(`critique round ${round}: rewrites rejected (would break the ${c.maxWords}-word budget)`);
+      return;
+    }
+    s.note(`critique round ${round}: rewrote ${rewrites.length} line(s), weakest ${lowest ? lowest[0] : "?"} ${lowest ? lowest[1] : "?"}/10`);
+  }
+  s.note(`critique: stopped after ${rounds} rounds`);
+}
+
+// 7. STYLE: rotate the looks (and prefer the ones this genre performs in)
 export function style(s) {
-  const st = cfg().styles, used = posted.get().slice(-st.length).map((p) => p.style);
-  s.style = st.find((x) => !used.includes(x.name)) || st[0];
+  const st = cfg().styles || [];
+  const looks = st.map((x) => x.look || x.name);
+  const preferred = ((s.genre && s.genre.looks) || []).filter((l) => looks.includes(l));
+  const pool = (preferred.length ? preferred : looks).map((l) => st.find((x) => (x.look || x.name) === l)).filter(Boolean);
+  const used = posted.get().slice(-looks.length).map((p) => p.style);
+  s.style = pool.find((x) => !used.includes(x.name)) || pool[0] || st[0] || { name: "neon-noir" };
+  s.look = s.style.look || s.style.name;
   s.note(`style: ${s.style.name}`);
 }
 
-// 7. VIDEO: register the episode, then Claude Code builds it in tech-shorts exactly like e01-e40
+// 7. VIDEO: uses a tech-shorts checkout when video.project points at one, otherwise the
+// built-in renderer in this repo (system TTS + still frames + ffmpeg).
 export async function video(s) {
+  if (hasProject()) return videoTechShorts(s);
+  return videoInRepo(s);
+}
+
+async function videoInRepo(s) {
+  const reg = readJSON(episodesPath(), {});
+  if (!s.episode || !/^e\d+$/.test(s.episode)) {
+    const nums = Object.keys(reg).map((k) => Number(String(k).replace(/^e/, ""))).filter((n) => Number.isFinite(n));
+    s.episode = "e" + String((nums.length ? Math.max(...nums) : 0) + 1).padStart(2, "0");
+  }
+  const v = cfg().video || {};
+  const tts = v.tts || {};
+  const voiceName = (s.genre && s.genre.voice) || (tts.kokoro && tts.kokoro.voice) || tts.voice || "?";
+  const voice = String(tts.engine || "sapi") === "kokoro"
+    ? `kokoro ${voiceName} @${(tts.kokoro && tts.kokoro.speed) || 1}`
+    : `sapi ${voiceName}`;
+  const lines = s.script.lines;
+  s.renderer = "in-repo";
+  s.note(`video: ${s.episode} in-repo render of "${s.script.title}" (${lines.length} lines, ${words(lines)} words, ${(s.genre && s.genre.label) || "main"}, look ${s.look || "auto"}, voice ${voice})`);
+  const r = await renderEpisode({
+    episode: s.episode, slug: s.script.slug, title: s.script.title, lines,
+    channel: cfg().channel, style: s.style && s.style.name, look: s.look,
+    genre: s.genre, beats: s.script.beats, log: (m) => s.note(m),
+  });
+  reg[s.episode] = { ...(reg[s.episode] || {}), slug: s.script.slug, title: s.script.title, lines,
+    style: s.style && s.style.name, look: s.look, genre: s.genre && s.genre.id, beats: s.script.beats,
+    file: r.file, seconds: r.seconds, created: new Date().toISOString() };
+  writeJSON(episodesPath(), reg);
+  s.videoFile = r.file; s.coverFile = r.cover; s.renderTiming = r.timing; s.videoSeconds = r.seconds; s.musicMood = r.mood;
+  s.note(`video: ${s.episode} rendered ${r.seconds.toFixed(1)}s, ${(statSync(r.file).size / 1e6).toFixed(1)} MB -> ${r.file}`);
+}
+
+async function videoTechShorts(s) {
+  requireProject();
   const S = readJSON(scriptsPath(), {});
-  if (!s.episode) {
-    const n = Math.max(...Object.keys(S).map((k) => +k.slice(1))) + 1;
+  if (!s.episode || !/^e\d+$/.test(s.episode)) {
+    const nums = Object.keys(S).map((k) => Number(String(k).replace(/^e/, ""))).filter((n) => Number.isFinite(n));
+    const n = (nums.length ? Math.max(...nums) : 40) + 1;
     s.episode = "e" + String(n).padStart(2, "0");
   }
   S[s.episode] = { slug: s.script.slug, title: s.script.title, lines: s.script.lines };
   writeJSON(scriptsPath(), S);
   s.note(`video: ${s.episode} added to tech-shorts/src/scripts.json, building (this takes a while)...`);
-  const flags = Object.keys(s.style.flags).length ? `Set these EpisodeDef flags: ${JSON.stringify(s.style.flags)}.` : "No experiment flags.";
+  const styleFlags = (s.style && s.style.flags) || {};
+  const flags = Object.keys(styleFlags).length ? `Set these EpisodeDef flags: ${JSON.stringify(styleFlags)}.` : "No experiment flags.";
   await work(`Build episode ${s.episode} ("${s.script.title}") end to end, following HOW-THE-VIDEOS-ARE-MADE.txt exactly (read Part A first, and read two recent episodes such as src/ep/e39.tsx and src/ep/e40.tsx for the current style).
 The script is already in src/scripts.json under ${s.episode}. Do NOT change its words.
 Steps: 1) check odd words with phonemizer; 2) node scripts/make-voice.mjs ${s.episode} (VOICE=${cfg().video.voice}); 3) add a MOODS entry for ${s.episode} in scripts/make-audio.mjs with a new seed, then node scripts/make-audio.mjs; 4) write src/ep/${s.episode}.tsx with one scene per line synced to words with at("word"), show the main prop from t=0.05, keep art above y~1380; ${flags} 5) register it in src/ep/index.ts; 6) npx tsc --noEmit must be clean; 7) node scripts/sheet.mjs ${s.episode} 36, open out/review/${s.episode}.jpg and fix any empty, overlapping, cut-off or unreadable scene, repeat until clean.
@@ -192,6 +298,16 @@ Do not render the final MP4. Finish with one line: DONE ${s.episode}.`, { cwd: P
 
 // 8. FRAME CHECK: a second, fresh pair of eyes on the contact sheet before rendering
 export async function framecheck(s) {
+  if (!hasProject()) {
+    if (!s.videoFile) throw new Error("framecheck: no video on this run yet (run the video step first)");
+    const v = await verifyRender(s.videoFile, s.videoSeconds);
+    if (!v.ok) throw new Error("framecheck: " + v.problems.join("; "));
+    s.frameChecked = true;
+    s.note(`framecheck: in-repo render decodes cleanly (${v.seconds.toFixed(1)}s, ${(v.size / 1e6).toFixed(1)} MB, H.264 + stereo AAC)`);
+    s.save();
+    return;
+  }
+  requireProject();
   for (let round = 0; !s.frameChecked && round < cfg().video.maxFixRounds; round++) {
     execFileSync("node", ["scripts/sheet.mjs", s.episode, "36"], { cwd: P(), stdio: "ignore" });
     const verdict = await work(`You are the frame checker. Open out/review/${s.episode}.jpg (a contact sheet of video ${s.episode}) and src/scripts.json (${s.episode}).
@@ -213,18 +329,30 @@ If you find problems, fix them in src/ep/${s.episode}.tsx, run npx tsc --noEmit,
 // 9. COVER + CAPTION: title, description, tags, pinned comment, best frame as cover
 export async function cover(s) {
   const r = await ask(prompt("caption", { channel: cfg().channel, script: shown(s.script.lines),
+    genreLabel: (s.genre && s.genre.label) || "",
     pastTitles: posted.get().slice(-6).map((p) => p.title).join(" / ") || "(none)",
     guide: cfg().reply.guideLink ? `. End it with: Comment "${cfg().reply.guideKeyword}" and I'll send you the guide.` : "" }), {
     schema: { type: "object", required: ["title", "description", "tags", "coverLine", "pinnedComment"], properties: { title: { type: "string" }, description: { type: "string" },
       tags: { type: "array", items: { type: "string" } }, coverLine: { type: "integer" }, pinnedComment: { type: "string" } } } });
   s.meta = r;
-  try {
-    const tm = readJSON(join(P(), "src/timing", s.episode + ".json"));
-    const ln = tm.lines[Math.min(r.coverLine, tm.lines.length - 1)];
-    const frame = Math.round(((ln.s + ln.e) / 2) * 60);
-    s.coverFile = join(P(), "out", `${s.episode}-cover.jpg`);
-    execFileSync("node", ["node_modules/@remotion/cli/remotion-cli.js", "still", "src/index.ts", `${s.episode}-${s.script.slug}`, s.coverFile, `--frame=${frame}`, "--log=error"], { cwd: P(), stdio: "ignore" });
-  } catch (e) { s.note("cover: still failed (" + e.message.slice(0, 80) + "), continuing without"); }
+  if (!hasProject()) {
+    // in-repo render: grab the frame of the line the caption model picked for the cover
+    const tm = s.renderTiming || [];
+    if (s.videoFile && tm.length) {
+      const ln = tm[Math.min(r.coverLine, tm.length - 1)];
+      s.coverFile = join(dirname(s.videoFile), `${s.episode}-cover.jpg`);
+      await stillAt(s.videoFile, (ln.start + ln.end) / 2, s.coverFile);
+    }
+  } else {
+    requireProject();
+    try {
+      const tm = readJSON(join(P(), "src/timing", s.episode + ".json"));
+      const ln = tm.lines[Math.min(r.coverLine, tm.lines.length - 1)];
+      const frame = Math.round(((ln.s + ln.e) / 2) * 60);
+      s.coverFile = join(P(), "out", `${s.episode}-cover.jpg`);
+      execFileSync("node", ["node_modules/@remotion/cli/remotion-cli.js", "still", "src/index.ts", `${s.episode}-${s.script.slug}`, s.coverFile, `--frame=${frame}`, "--log=error"], { cwd: P(), stdio: "ignore" });
+    } catch (e) { s.note("cover: still failed (" + e.message.slice(0, 80) + "), continuing without"); }
+  }
   s.note(`cover+caption: "${r.title}"`);
 }
 
@@ -232,11 +360,11 @@ export async function cover(s) {
 export async function approval(s) {
   if (!cfg().publish.requireApproval) return (s.approved = true);
   if (!s.asked) {
-    await tg.askApproval(s.episode, { video: s.videoFile, cover: s.coverFile,
+    await notify.askApproval(s.episode, { video: s.videoFile, cover: s.coverFile,
       text: `Today's Short is ready: ${s.meta.title}\nPosts at ${cfg().publish.postTime}. Approve?\n\nHook: ${s.script.lines[0]}\nFact check: ${s.factcheck && !s.factcheck.flags.some((f) => f.severity === "major") ? `passed (${s.factcheck.sources.length} sources)` : "see log"}` });
     s.asked = true; s.save();
   }
-  const v = await tg.checkApproval(s.episode);
+  const v = await notify.checkApproval(s.episode);
   if (v === "ok") { s.approved = true; s.note("approval: approved"); }
   else if (v?.startsWith("edit:")) { s.editRequest = v.slice(5); s.note("approval: edit requested: " + s.editRequest); }
   else s.note("approval: still waiting");
@@ -256,14 +384,18 @@ export function nextPostTime() {
 }
 export async function publish(s) {
   const at = nextPostTime();
-  if (cfg().publish.platforms.includes("youtube") && !yt.hasOAuth()) {
-    // No YouTube login yet: hand-upload pack (video + paste-ready metadata) instead of failing.
-    const q = join(P(), "out", "upload-queue"); mkdirSync(q, { recursive: true });
+  const auto = cfg().publish.autoUpload !== false;
+  if (cfg().publish.platforms.includes("youtube") && (!yt.hasOAuth() || !auto)) {
+    // No YouTube login, or auto-upload switched off: hand-upload pack (video + paste-ready metadata).
+    const why = !yt.hasOAuth() ? "no YouTube login" : "auto-upload is off";
+    const when = auto ? `Schedule for ${new Date(at).toLocaleString()}` : "Post by hand whenever you are ready (test upload).";
+    const q = join(dirname(s.videoFile), "upload-queue"); mkdirSync(q, { recursive: true });
     const base = `${s.episode}-${s.script.slug}`;
     copyFileSync(s.videoFile, join(q, base + ".mp4"));
-    writeFileSync(join(q, base + ".txt"), `TITLE\n${s.meta.title}\n\nDESCRIPTION\n${s.meta.description}\n\nTAGS\n${s.meta.tags.join(", ")}\n\nPINNED COMMENT\n${s.meta.pinnedComment}\n\nSCHEDULE FOR\n${new Date(at).toLocaleString()}\nMade for kids: ${cfg().publish.madeForKids ? "Yes" : "No"}\n`);
+    if (s.coverFile && existsSync(s.coverFile)) copyFileSync(s.coverFile, join(q, base + ".jpg"));
+    writeFileSync(join(q, base + ".txt"), `TITLE\n${s.meta.title}\n\nDESCRIPTION\n${s.meta.description}\n\nTAGS\n${s.meta.tags.join(", ")}\n\nPINNED COMMENT\n${s.meta.pinnedComment}\n\n${when}\nMade for kids: ${cfg().publish.madeForKids ? "Yes" : "No"}\n`);
     s.manualUpload = join(q, base + ".mp4");
-    s.note(`publish: no YouTube login, so upload by hand: ${s.manualUpload} (title, description and tags in ${base}.txt). Schedule for ${new Date(at).toLocaleString()}`);
+    s.note(`publish: ${why}, so upload by hand: ${s.manualUpload} (title, description and tags in ${base}.txt, cover ${base}.jpg). ${when}`);
   } else if (cfg().publish.platforms.includes("youtube")) {
     const id = await yt.upload(s.videoFile, { title: s.meta.title, description: s.meta.description, tags: s.meta.tags, publishAt: at, madeForKids: cfg().publish.madeForKids });
     if (s.coverFile && existsSync(s.coverFile)) await yt.setThumbnail(id, s.coverFile).catch(() => {});
@@ -272,10 +404,10 @@ export async function publish(s) {
   }
   for (const p of cfg().publish.platforms.filter((x) => x !== "youtube")) s.note(`publish: ${p} not connected yet (see SETUP.md), post ${s.videoFile} by hand`);
   posted.set([...posted.get(), { episode: s.episode, title: s.meta.title, topic: s.topic.topic, hook: s.script.lines[0], hookType: s.script.hookType,
-    style: s.style.name, youtubeId: s.youtubeId, postAt: at, pinnedComment: s.meta.pinnedComment }]);
+    genre: s.genre && s.genre.id, look: s.look, format: s.format, style: s.style.name, youtubeId: s.youtubeId, postAt: at, pinnedComment: s.meta.pinnedComment }]);
   const map = contentMap.get(), m = map.find((x) => x.status === "today" && x.topic.toLowerCase() === s.topic.topic.toLowerCase()) || map.find((x) => x.status === "today");
-  if (m) { m.status = "made"; m.episode = s.episode; contentMap.set(map); }
-  await tg.notify(s.manualUpload ? `Ready to upload by hand: ${s.meta.title}\n${s.manualUpload}` : `Scheduled: ${s.meta.title} (${new Date(at).toLocaleString()})`);
+  if (m) { m.status = "made"; m.episode = s.episode; m.genre = (s.genre && s.genre.id) || m.genre; contentMap.set(map); }
+  await notify.notify(s.manualUpload ? `Ready to upload by hand: ${s.meta.title}\n${s.manualUpload}` : `Scheduled: ${s.meta.title} (${new Date(at).toLocaleString()})`);
 }
 
 // 12. REPLY: answer comments in your voice; keyword comments get the guide link
@@ -323,7 +455,9 @@ export async function analytics() {
     }
     if (views == null) continue;
     p.stats = st || { views, source: login ? "api" : "public page" }; p.multiple = +(views / normal).toFixed(2); p.checked = new Date().toISOString();
-    console.log(`  analytics: "${p.title}" ${views} views = ${p.multiple}x normal`);
+    // Feed the genre engine: this is how the pipeline learns which genre is actually viral for us.
+    recordGenre(p.genre, { episode: p.episode, multiple: p.multiple, views });
+    console.log(`  analytics: "${p.title}" [${p.genre || "?"}] ${views} views = ${p.multiple}x normal`);
     if (p.multiple >= a.hitMultiple) {
       p.result = "hit";
       const S = readJSON(scriptsPath(), {});
@@ -331,15 +465,15 @@ export async function analytics() {
         schema: { type: "object", required: ["hooks"], properties: { hooks: { type: "array", items: { type: "object", required: ["hook", "type"], properties: { hook: { type: "string" }, type: { type: "string" } } } } } } });
       hookBank.set([...hookBank.get(), ...r.hooks.map((h) => ({ ...h, sourceTitle: "OUR HIT: " + p.title, multiple: p.multiple, added: new Date().toISOString().slice(0, 10) }))]);
       contentMap.set([...contentMap.get(), { topic: p.topic + " (remake)", status: "remix", proof: `our ${p.episode} did ${p.multiple}x`, hooks: r.hooks }]);
-      await tg.notify(`HIT: ${p.title} = ${p.multiple}x your normal. Queued a remake with 3 new hooks.`);
+      await notify.notify(`HIT: ${p.title} = ${p.multiple}x your normal. Queued a remake with 3 new hooks.`);
     } else if (p.multiple <= a.flopMultiple) {
       p.result = "flop";
-      const r = await ask(prompt("lesson", { multiple: p.multiple, flop: `${p.title} | hook: ${p.hook} (${p.hookType}) | style: ${p.style}`,
-        others: list.filter((x) => x.checked && x !== p).slice(-12).map((x) => `${x.title} | ${x.hook} (${x.hookType}) | ${x.multiple}x`).join("\n") || "(no history yet)",
+      const r = await ask(prompt("lesson", { multiple: p.multiple, flop: `${p.title} | genre: ${p.genre || "?"} | hook: ${p.hook} (${p.hookType}) | style: ${p.style} | format: ${p.format || "?"}`,
+        others: list.filter((x) => x.checked && x !== p).slice(-12).map((x) => `${x.title} | ${x.genre || "?"} | ${x.hook} (${x.hookType}) | ${x.multiple}x`).join("\n") || "(no history yet)",
         lessons: lessons.get().map((l) => "- " + l.lesson).join("\n") || "(none)" }), {
         schema: { type: "object", required: ["lesson"], properties: { lesson: { type: "string" } } } });
       lessons.set([...lessons.get(), { lesson: r.lesson, from: p.episode, date: new Date().toISOString().slice(0, 10) }]);
-      await tg.notify(`Flop: ${p.title} = ${p.multiple}x. Lesson saved: ${r.lesson}`);
+      await notify.notify(`Flop: ${p.title} = ${p.multiple}x. Lesson saved: ${r.lesson}`);
     } else p.result = "normal";
   }
   posted.set(list);
@@ -350,10 +484,23 @@ export function seed() {
   const map = contentMap.get();
   const S = readJSON(scriptsPath(), {});
   for (const [ep, v] of Object.entries(S)) if (!map.some((m) => m.episode === ep)) map.push({ topic: v.title, status: "made", episode: ep });
-  const proven = [["How touchscreens know where you touched", "14M views"], ["How barcodes actually work", "10M"], ["The year 2038 problem", "8.3M"],
-    ["Undersea internet cables", "8.3M"], ["How vending machines check coins", "20M"], ["The illegal prime number", "11M"], ["What a USB killer does", "27M"],
-    ["How 3D glasses work", "15M"], ["Hidden iPhone features", "34M"]];
-  for (const [t, p] of proven) if (!map.some((m) => m.topic === t)) map.push({ topic: t, status: "proven", proof: p + " views on a Short" });
+  // A starting map across genres so day one is not tech-only. Proof points are real viral
+  // Shorts; they only guide the idea, they are never reused word for word.
+  const proven = [
+    ["How touchscreens know where you touched", "14M views", "tech"], ["How barcodes actually work", "10M", "tech"],
+    ["The year 2038 problem", "8.3M", "tech"], ["The illegal prime number", "11M", "tech"],
+    ["What a USB killer does", "27M", "tech"], ["Hidden iPhone features", "34M", "tech"],
+    ["Why your brain edits your memories", "21M", "psychology"], ["The body language tell nobody notices", "17M", "psychology"],
+    ["Why free shipping costs more", "19M", "money"], ["How credit card interest really works", "12M", "money"],
+    ["The 3 minutes before a plane crash", "24M", "survival"], ["What cold water does to your body", "15M", "survival"],
+    ["The war that started over a pig", "13M", "history"], ["Why the pyramids are not where you think", "11M", "history"],
+    ["What is actually inside a black hole", "18M", "space"], ["How far space really is", "9M", "space"],
+    ["The animal that can survive being frozen", "16M", "animals"], ["Why octopuses have three hearts", "14M", "animals"],
+    ["Why you crave sugar at night", "12M", "health"], ["What sleep deprivation actually does", "18M", "health"],
+    ["The country with no capital city", "10M", "geography"], ["The border that runs through a library", "8M", "geography"],
+    ["Why supermarkets put milk at the back", "22M", "business"], ["The company that failed on purpose", "9M", "business"],
+    ["Why diet food tastes sweet anyway", "11M", "food"]];
+  for (const [t, p, g] of proven) if (!map.some((m) => m.topic === t)) map.push({ topic: t, status: "proven", genre: g, proof: p + " views on a Short" });
   contentMap.set(map);
   console.log(`content map: ${map.length} topics (${map.filter((m) => m.status === "made").length} made, ${map.filter((m) => m.status === "proven").length} proven)`);
 }

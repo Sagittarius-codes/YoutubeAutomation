@@ -1,43 +1,45 @@
 # Bitsnlogic Content Agent
 
 This is the Instagram content agent from the reel, rebuilt for your YouTube Shorts channel.
-It runs every morning by itself. It finds outliers, writes and fact-checks a script, builds
-the video with your tech-shorts engine, checks the frames, writes the title, and asks you on
-your phone. When you approve, it schedules the upload. It also replies to comments, and three
-days later it judges the video and learns from it.
+It runs every morning by itself. It finds outliers in any genre, writes and fact-checks a
+script, has a retention editor critique it, builds the video with a designed visual and audio
+engine, checks the file, writes the title, and asks you on your phone. When you approve, it
+schedules the upload. It also replies to comments, and three days later it judges the video
+and learns from it - including which genre actually performed.
 
 ## The flow (same as the reel)
 
 | # | Agent | What it does | Needs |
 |---|-------|--------------|-------|
-| 1 | Research | Claude opens YouTube in its own Chrome window, reads the Shorts tabs and searches off the screen, and keeps the outliers (views ≥ 3× that channel's normal). It also discovers new channels to watch. Screenshots show up on the dashboard | nothing (Chrome) |
+| 1 | Research | Opens YouTube in its own Chrome window, reads the Shorts tabs and view counts directly, and keeps the outliers (views ≥ 2.5× that channel's normal, at least 250k views). It searches every genre in the rotation, tags each outlier with its genre, and discovers new channels. Screenshots show up on the dashboard | nothing (Chrome) |
 | 2 | Hook | Works out how each outlier starts and saves a reusable hook to `data/hook-bank.json` | – |
-| 3 | Strategy | Looks at the content map, lessons and outliers, then picks today's topic (proven but not made yet) | – |
-| 4 | Script | Writes a 12-16 line loop script around a hook that already won, following your production guide | – |
+| 3 | Strategy | Looks at outlier strength, the genre leaderboard, the content map and lessons, then picks today's genre, topic, format and hook type | – |
+| 4 | Script | Writes a 9-14 line, 88-112 word script (~34 s) on the retention skeleton: hook, stakes, escalation, interrupt, mechanism, payoff, twist, loop | – |
 | 5 | Fact check | Web-searches every claim. A major flag sends the script back for a rewrite (up to 2 times) | – |
-| 6 | Style | Rotates box-world, neon and chapters so the analytics can compare looks | – |
-| 7 | Video | Claude Code builds `eNN` in tech-shorts: voice, music, scenes, contact sheet | – |
-| 8 | Frame check | A fresh Claude looks at the contact sheet, fixes broken scenes, then renders the MP4 | – |
-| 9 | Cover + caption | Title, description, tags, pinned comment, and a cover still taken from the best line | – |
-| 10 | Approval | Sends you the video on Telegram with Approve / Edit. If you reply with an edit, it applies the edit and re-renders | Telegram (optional) |
-| 11 | Publish | Uploads to YouTube scheduled for `postTime`. YouTube makes it public at that time | YouTube login |
-| 12 | Reply | Drafts (or posts) replies in your voice. A comment with the keyword gets the guide link | YouTube login |
-| 13 | Analytics | Checks each video after 3 days: views, shares, likes, subs gained, compared with your normal | YouTube login |
-| 14 | Lesson / Remix | A hit gets 3 new hooks and is queued for a remake. A flop gets one lesson in `data/lessons.json`, which every later script must obey | – |
+| 6 | Critique | A retention editor scores hook, retention, payoff, rewatch and share, then rewrites only the weak lines (no new facts, up to 2 rounds) | – |
+| 7 | Style | Rotates four looks (neon-noir, data-grid, cinema-warm, paper-ink) and prefers the ones this genre performs in | – |
+| 8 | Video | Renders `eNN` in this repo: word-timed shots with micro-cuts at 30 fps, then a stereo soundtrack with a synthesised music bed, SFX and loudness mastering (~4 min) | – |
+| 9 | Frame check | Decodes the finished MP4 and checks duration, H.264, stereo AAC and file size | – |
+| 10 | Cover + caption | Title, description, tags, pinned comment, and a cover still taken from the best line | – |
+| 11 | Approval | Shows you the video on the local dashboard with Approve / Edit. If you ask for an edit, it applies it and re-renders | Nothing (dashboard / CLI) |
+| 12 | Publish | Uploads to YouTube scheduled for `postTime`. YouTube makes it public at that time | YouTube login |
+| 13 | Reply | Drafts (or posts) replies in your voice. A comment with the keyword gets the guide link | YouTube login |
+| 14 | Analytics | Checks each video after 3 days: views, shares, likes, subs gained, compared with your normal - and records it against that video's genre | YouTube login |
+| 15 | Lesson / Remix | A hit gets 3 new hooks and is queued for a remake. A flop gets one lesson in `data/lessons.json`, which every later script must obey | – |
 
 ## Setup (about 20 minutes, one time)
 
-1. **Claude + browser**: nothing to do. The research agent uses your installed Google Chrome through Playwright (`npm install` already done). The agents use the Claude Code CLI you're already signed in to.
+1. **LLM + browser**: put a Fireworks key in `.env` as `LLM_API_KEY` (or any OpenAI-compatible provider — free options are in the comments of `.env`), then run `node agent.mjs models` to see what your key can call. Research uses your installed Google Chrome through Playwright; there is nothing to sign in to.
 2. **YouTube**: go to https://console.cloud.google.com, create a project, then:
    - enable **YouTube Data API v3** and **YouTube Analytics API**
    - Credentials → **API key**, which goes into `.env` as `YT_API_KEY`
    - OAuth consent screen: External, add yourself as a **test user**
    - Credentials → **OAuth client ID → Desktop app**, which gives `YT_CLIENT_ID` and `YT_CLIENT_SECRET`
    - then run `node agent.mjs login` and sign in with the Bitsnlogic account
-3. **Telegram (optional)**: message @BotFather, send `/newbot`, and put the token in `.env`.
-   Send your bot any message, then run `node agent.mjs telegram-id` and put the ID in `.env`.
-   Without Telegram, approve with `node agent.mjs approve e41`.
-4. **Niche channels (optional)**: `config.json` → `research.channels` for channels it should always check, and `research.searches` for what it searches. Channels it discovers go into `data/discovered-channels.json`. Set `"keep": false` on one to drop it. Set `research.showBrowser: true` to watch it browse.
+3. **Approval**: nothing to set up. Press Approve in the dashboard (`node agent.mjs dashboard`)
+   or run `node agent.mjs approve e41`. Ask for changes with
+   `node agent.mjs edit e41 "make the hook punchier"`. `NOTIFY_WEBHOOK_URL` gives you a phone ping.
+4. **Genres (the important one)**: `config.json` → `genres.packs` is the catalogue and `genres.order` is the rotation. Use `genres.mode: "score"` to let measured performance pick the genre, or `"fixed"` with `genres.fixed` to stay in one. Each pack has its own searches, keywords, voice and music mood, so the pipeline stops being a tech-only channel without any code change. `research.channels` is optional for channels it should always check; discovered channels go into `data/discovered-channels.json` (set `"keep": false` to drop one).
 5. **Schedule**: `node agent.mjs schedule` adds two Windows tasks: the daily run at 06:00 and a tick every 30 minutes. The PC has to be on (or asleep with wake timers allowed).
 
 ## Commands
@@ -47,8 +49,11 @@ node agent.mjs dashboard     live node-graph view at http://127.0.0.1:4777 (clic
 node agent.mjs status        what's connected, last run log
 node agent.mjs plan          research → fact-checked script only (cheap, ~$0.20)
 node agent.mjs run           full pipeline (resumes if a step failed)
-node agent.mjs step video    re-run one agent on today's run
-node agent.mjs approve e41   approve without Telegram
+node agent.mjs step video    re-run one agent (today's run, or the newest run with a script)
+node agent.mjs step video 2026-12-03   ...or a specific run
+node agent.mjs approve e41   approve (same as the dashboard button)
+node agent.mjs edit e41 "…"  ask for a change before it posts
+node agent.mjs models        what models your key can call
 node agent.mjs tick          publish if approved + replies + analytics
 ```
 
@@ -66,5 +71,6 @@ All prompts are in `prompts/*.md`, so you can edit them without touching code.
   This isn't built yet.
 - **TikTok** Content Posting API: until the app passes TikTok's audit, posts are private only. This isn't built yet.
 - **YouTube has no DMs**, so "DM the guide to everyone who comments" becomes a reply that contains the guide link.
-- The video agent takes about 20-40 minutes and uses the most Claude usage (Opus). The text agents use Sonnet and cost cents.
+- Rendering happens locally in about 2-4 minutes and uses no tokens at all; the voice is Kokoro, downloaded once (~90 MB) and then offline. A genre pack can set its own voice, or set the default in `config.json` → `video.tts.kokoro.voice` and compare options with `node tools/voice-samples.mjs`.
+- Music and SFX are synthesised locally, so every video is safe to publish. To use your own licensed tracks, drop files in `assets/music/<mood>/` (`dark`, `curious`, `uplift`, `epic`) and they replace the synth bed.
 - Replies are **drafted, not posted**, until you set `reply.autoPost: true`.
