@@ -29,7 +29,7 @@ search:
   depth: basic
 budget:
   credits_usd: 20
-  daily_cap_usd: 1.25
+  daily_cap_usd: 0.50
   throttle_below_usd: 3
   hard_stop_below_usd: 0.75
 video:
