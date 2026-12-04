@@ -111,3 +111,5 @@ computation from a 7-day snapshot.
 - Not yet verified: real Fireworks/Pexels/search calls, real Kokoro voice listening test, licensed
   music library, yt-dlp transcripts, YouTube upload (needs audit), and the owner's visual/quality
   review of a real (non-mock) render.
+- Mock-mode drills now also verified: publish (queue pack + schedule.csv), learn (snapshots + score
+  + experiments), and daemon startup.
