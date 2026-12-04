@@ -18,6 +18,10 @@ prices:
   fast_out_per_mtok: 0.8
   image_hero_usd: 0.014
   image_fill_usd: 0.0014
+stock:
+  enabled: false
+  provider: pixabay
+  max_share: 0.25
 budget:
   credits_usd: 20
   daily_cap_usd: 1.25

@@ -1,5 +1,6 @@
 import type { Shot } from "../core/schemas.ts";
 import type { Skin } from "../core/schemas.ts";
+import { loadEngineConfig } from "../core/config.ts";
 
 const FORBIDDEN = /\b(text|logo|brand|watermark|real person|celebrity|copyrighted character)\b/i;
 
@@ -30,8 +31,10 @@ export function enforceShotRules(shots: Shot[], ctx: ShotRuleContext): { shots: 
   payoffShot.heroImage = true;
   fixes.push(`hero images: shot 0 and shot ${payoffShot.idx}`);
 
+  const stockCfg = (loadEngineConfig() as { stock?: { enabled?: boolean; max_share?: number } }).stock;
+  const stockEnabled = stockCfg?.enabled === true;
+  const maxStock = stockEnabled ? Math.floor(next.length * (stockCfg?.max_share ?? 0.25)) : 0;
   const stockCount = next.filter((shot) => shot.kind === "stock").length;
-  const maxStock = Math.floor(next.length * 0.35);
   if (stockCount > maxStock) {
     let toConvert = stockCount - maxStock;
     for (const shot of next) {
@@ -42,7 +45,7 @@ export function enforceShotRules(shots: Shot[], ctx: ShotRuleContext): { shots: 
         toConvert--;
       }
     }
-    fixes.push(`converted ${stockCount - maxStock} stock shots to AI images (35% cap)`);
+    fixes.push(`converted ${stockCount - maxStock} stock shots to AI images (max ${maxStock})`);
   }
 
   for (const shot of next) {
@@ -54,7 +57,7 @@ export function enforceShotRules(shots: Shot[], ctx: ShotRuleContext): { shots: 
       }
       shot.prompt = prompt;
     }
-    if (shot.kind === "stock" && !shot.stockQuery) {
+    if (shot.kind === "stock" && !stockEnabled) {
       shot.kind = "ai_image";
       shot.prompt = `documentary photograph of ${shot.overlayText ?? "the subject"}, ${ctx.skin.image_style_prefix}`;
     }
