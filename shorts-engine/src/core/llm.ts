@@ -137,17 +137,18 @@ export class LlmClient {
     const res = await fetch(FIREWORKS_URL, {
       method: "POST",
       headers: { "content-type": "application/json", authorization: `Bearer ${apiKey}` },
-      body: JSON.stringify({ model, messages, temperature, max_tokens: maxTokens, response_format: { type: "json_object" } }),
+      body: JSON.stringify({ model, messages, temperature, max_tokens: Math.max(maxTokens, 4096), response_format: { type: "json_object" }, reasoning_effort: "low" }),
     });
     if (!res.ok) {
       const body = await res.text();
       throw new Error(`Fireworks ${res.status}: ${body.slice(0, 300)}`);
     }
     const json = (await res.json()) as {
-      choices?: { message?: { content?: string } }[];
+      choices?: { message?: { content?: string | null; reasoning_content?: string | null } }[];
       usage?: { prompt_tokens?: number; completion_tokens?: number };
     };
-    const content = json.choices?.[0]?.message?.content ?? "";
+    const message = json.choices?.[0]?.message;
+    const content = message?.content ?? message?.reasoning_content ?? "";
     const usageIn = json.usage?.prompt_tokens ?? Math.ceil(messages.map((m) => m.content).join(" ").length / 4);
     const usageOut = json.usage?.completion_tokens ?? Math.ceil(content.length / 4);
     return { content, usageIn, usageOut };

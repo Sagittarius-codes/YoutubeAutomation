@@ -11,7 +11,13 @@ export function ytDlpAvailable(): boolean {
 
 /** Fetches the first 15 seconds of auto-captions. Returns "" when yt-dlp is unavailable. */
 export function fetchTranscript(videoId: string): string {
-  const dir = mkdtempSync(path.join(tmpdir(), "lw-caption-"));
+  let dir: string;
+  try {
+    dir = mkdtempSync(path.join(tmpdir(), "lw-caption-"));
+  } catch (error) {
+    log.warn({ videoId, err: error instanceof Error ? error.message : String(error) }, "could not create temp dir for transcript");
+    return "";
+  }
   try {
     const result = spawnSync(
       "yt-dlp",
@@ -34,6 +40,10 @@ export function fetchTranscript(videoId: string): string {
     log.warn({ videoId, err: error instanceof Error ? error.message : String(error) }, "transcript fetch failed");
     return "";
   } finally {
-    rmSync(dir, { recursive: true, force: true });
+    try {
+      rmSync(dir!, { recursive: true, force: true });
+    } catch {
+      // ignore cleanup errors
+    }
   }
 }
