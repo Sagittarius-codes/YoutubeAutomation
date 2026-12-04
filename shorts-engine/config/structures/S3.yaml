@@ -1,0 +1,11 @@
+id: S3
+name: The number
+promise: Drop one shocking number and unpack what it really means.
+beats:
+  - { name: number drop, share: 0.11, layout: number }
+  - { name: scale comparison, share: 0.13, layout: split }
+  - { name: scale comparison, share: 0.12, layout: number }
+  - { name: scale comparison, share: 0.12, layout: hero }
+  - { name: where it comes from, share: 0.17, layout: split }
+  - { name: what it means, share: 0.18, layout: hero }
+  - { name: callback to the number, share: 0.09, layout: number }

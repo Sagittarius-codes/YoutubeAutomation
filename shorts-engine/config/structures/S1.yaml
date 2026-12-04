@@ -1,0 +1,14 @@
+id: S1
+name: Gap, mechanism, payoff
+promise: Open a concrete gap, explain the hidden mechanism, pay it off with a detail.
+beats:
+  - { name: hook, share: 0.09, layout: hero }
+  - { name: stakes, share: 0.11, layout: hero }
+  - { name: escalate, share: 0.1, layout: split }
+  - { name: escalate, share: 0.09, layout: number }
+  - { name: interrupt, share: 0.08, layout: quote }
+  - { name: mechanism, share: 0.12, layout: split }
+  - { name: mechanism, share: 0.11, layout: hero }
+  - { name: payoff, share: 0.13, layout: hero }
+  - { name: twist, share: 0.09, layout: quote }
+  - { name: loop, share: 0.08, layout: hero }

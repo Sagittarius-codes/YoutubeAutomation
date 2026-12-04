@@ -1,0 +1,22 @@
+{
+  "verdicts": [
+    {
+      "line_index": 1,
+      "claim": "A single optical fibre can carry more than sixteen thousand telephone calls at once.",
+      "verdict": "supported",
+      "severity": "minor",
+      "evidence_url": "https://www.example-university.edu/fibre-capacity",
+      "passage": "Modern single-mode fibres carry tens of terabits per second, equivalent to hundreds of thousands of voice channels.",
+      "corrected": ""
+    },
+    {
+      "line_index": 2,
+      "claim": "The core of a modern fibre is thinner than a human hair.",
+      "verdict": "supported",
+      "severity": "minor",
+      "evidence_url": "https://www.example-standards.org/fibre-core",
+      "passage": "A single-mode fibre core is about 9 micrometres across, well below the 70 micrometre width of a human hair.",
+      "corrected": ""
+    }
+  ]
+}

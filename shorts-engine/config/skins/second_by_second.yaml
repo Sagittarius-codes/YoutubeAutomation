@@ -1,0 +1,39 @@
+id: second_by_second
+name: Second by Second
+palette:
+  background: "#05080f"
+  text: "#e8f1ff"
+  accent: "#ffb703"
+  accent2: "#8ecae6"
+typography:
+  heading: "Bebas Neue"
+  body: "Inter"
+  fallback: "Impact, Arial, sans-serif"
+  caption_size: 66
+  weights: [400, 700]
+caption:
+  highlight: "#ffb703"
+  stroke: "#000814"
+  shadow: "0 5px 20px rgba(0,0,0,0.65)"
+  max_lines: 3
+  words_visible: 4
+transitions: [cut, zoom_punch, flash, whip]
+overlays:
+  grain: 0.24
+  vignette: 0.46
+  light_leak_probability: 0.14
+motion:
+  ken_burns: [1.02, 1.18]
+  parallax: true
+image_style_prefix: "cinematic night photography, cold blue shadows, amber practical lights, anamorphic flare, no text"
+music_moods: [dark, epic]
+sfx_palette: [tick, riser, drop, hit]
+safe_area:
+  top: 200
+  bottom: 400
+  right: 140
+  caption_band: [1000, 1380]
+brand:
+  show: true
+  position: top
+  opacity: 0.5

@@ -1,0 +1,12 @@
+id: S5
+name: Question chain
+promise: Answer one question in a way that forces the next one.
+beats:
+  - { name: question 1, share: 0.1, layout: hero }
+  - { name: partial answer, share: 0.13, layout: split }
+  - { name: question 2, share: 0.09, layout: quote }
+  - { name: partial answer, share: 0.13, layout: hero }
+  - { name: question 3, share: 0.09, layout: split }
+  - { name: final answer, share: 0.19, layout: number }
+  - { name: twist, share: 0.12, layout: quote }
+  - { name: loop, share: 0.08, layout: hero }

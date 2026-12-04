@@ -1,0 +1,39 @@
+id: the_number
+name: The Number
+palette:
+  background: "#0b0714"
+  text: "#ffffff"
+  accent: "#ff4d6d"
+  accent2: "#4cc9f0"
+typography:
+  heading: "Anton"
+  body: "Inter"
+  fallback: "Arial Black, Arial, sans-serif"
+  caption_size: 68
+  weights: [400, 700]
+caption:
+  highlight: "#ff4d6d"
+  stroke: "#12000a"
+  shadow: "0 6px 22px rgba(0,0,0,0.6)"
+  max_lines: 3
+  words_visible: 3
+transitions: [cut, flash, zoom_punch, slide]
+overlays:
+  grain: 0.22
+  vignette: 0.42
+  light_leak_probability: 0.1
+motion:
+  ken_burns: [1.0, 1.16]
+  parallax: false
+image_style_prefix: "dramatic studio product photography, hard rim light, deep black background, crimson accents, no text"
+music_moods: [epic, dark]
+sfx_palette: [hit, riser, drop, whoosh]
+safe_area:
+  top: 200
+  bottom: 400
+  right: 140
+  caption_band: [960, 1360]
+brand:
+  show: true
+  position: top
+  opacity: 0.55

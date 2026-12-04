@@ -1,0 +1,50 @@
+channel:
+  name: LogicWeird
+  handle: REPLACE_ME
+  audience_tz: America/New_York
+throughput:
+  videos_per_day: 2
+  max_videos_per_day: 5
+models:
+  strong: accounts/fireworks/models/kimi-k3
+  fast: accounts/fireworks/models/glm-5p3-flash
+  image_hero: accounts/fireworks/models/flux-1-dev-fp8
+  image_fill: accounts/fireworks/models/flux-1-schnell-fp8
+  whisper: accounts/fireworks/models/whisper-v3
+prices:
+  strong_in_per_mtok: 0.6
+  strong_out_per_mtok: 2.4
+  fast_in_per_mtok: 0.2
+  fast_out_per_mtok: 0.8
+  image_hero_usd: 0.014
+  image_fill_usd: 0.0014
+budget:
+  credits_usd: 20
+  daily_cap_usd: 1.25
+  throttle_below_usd: 3
+  hard_stop_below_usd: 0.75
+video:
+  width: 1080
+  height: 1920
+  fps: 30
+  crf: 18
+  length_buckets:
+    short: [20, 28]
+    mid: [29, 38]
+    long: [39, 48]
+  words_per_second: 2.8
+publish:
+  mode: studio_queue
+  slots: ["07:30", "11:45", "15:00", "18:30", "21:30"]
+  jitter_minutes: 15
+  require_approval: true
+variation:
+  min_axes_different: 3
+  script_similarity_max: 0.35
+  lookback_videos: 30
+learn:
+  snapshots_hours: [24, 72, 168, 672]
+  min_samples_for_lesson: 8
+  max_active_lessons: 12
+ids:
+  start: 1

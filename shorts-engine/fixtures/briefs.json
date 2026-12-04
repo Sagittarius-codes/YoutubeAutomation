@@ -1,0 +1,26 @@
+{
+  "briefs": [
+    {
+      "series_id": "how_it_works",
+      "topic": "why fibre optic glass carries light",
+      "angle": "Light stays trapped inside a glass thread because of one angle.",
+      "claim": "Total internal reflection keeps light inside an optical fibre core.",
+      "twist": "The glass does not guide light; the boundary between two glasses does.",
+      "emotion": "awe",
+      "hook_type": "Question",
+      "source_seeds": ["https://en.wikipedia.org/wiki/Total_internal_reflection", "fibre optic core cladding refractive index"],
+      "why_original": "We compare the critical angle of the core and cladding with a worked number."
+    },
+    {
+      "series_id": "the_number",
+      "topic": "how much data one fibre carries",
+      "angle": "A single glass strand carries a whole city's calls.",
+      "claim": "Modern single-mode fibre carries tens of terabits per second.",
+      "twist": "The limit is not the glass, it is how fast we can switch the laser.",
+      "emotion": "surprise",
+      "hook_type": "Shock-number",
+      "source_seeds": ["https://en.wikipedia.org/wiki/Optical_fiber", "single mode fibre terabit capacity"],
+      "why_original": "We convert the terabit figure into simultaneous phone calls."
+    }
+  ]
+}

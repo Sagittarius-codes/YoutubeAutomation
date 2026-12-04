@@ -1,0 +1,13 @@
+id: S4
+name: Second by second
+promise: Tell a scenario as a timeline of what happens next.
+beats:
+  - { name: hook, share: 0.1, layout: hero }
+  - { name: t+1 event, share: 0.11, layout: hero }
+  - { name: t+2 event, share: 0.11, layout: split }
+  - { name: escalate, share: 0.1, layout: number }
+  - { name: escalate, share: 0.1, layout: quote }
+  - { name: escalate, share: 0.1, layout: hero }
+  - { name: the point of no return, share: 0.14, layout: split }
+  - { name: outcome, share: 0.15, layout: hero }
+  - { name: loop, share: 0.09, layout: hero }

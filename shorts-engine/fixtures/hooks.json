@@ -1,0 +1,16 @@
+[
+  {
+    "hooks": [
+      { "text": "Your phone knows where you slept last night", "mechanic": "threat to the viewer", "image_idea": "a phone glowing on a bedside table in the dark" },
+      { "text": "One cable carries sixteen thousand phone calls", "mechanic": "impossible number", "image_idea": "a single glass fibre strand with light trapped inside" },
+      { "text": "The machine that made glass transparent is a mistake", "mechanic": "status reversal", "image_idea": "molten glass dripping onto a metal table" }
+    ]
+  },
+  {
+    "hooks": [
+      { "text": "This rock is older than the Sun", "mechanic": "impossible number", "image_idea": "a dark meteorite on a clean lab bench" },
+      { "text": "Your microwave is lying about the power", "mechanic": "forbidden knowledge", "image_idea": "a microwave magnetron glowing through a mesh window" },
+      { "text": "A litre of seawater holds a litre of air", "mechanic": "information gap", "image_idea": "bubbles rising through a column of seawater" }
+    ]
+  }
+]

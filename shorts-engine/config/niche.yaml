@@ -1,0 +1,76 @@
+niche:
+  id: science_how_things_work
+  description: Science and how-things-work, explanatory and curiosity-driven.
+series:
+  - id: how_it_works
+    name: How It Actually Works
+    description: One everyday thing explained through its hidden mechanism.
+    skin: how_it_works
+    structure_pool: [S1, S5]
+    voice_pool: [am_michael, af_heart]
+    music_moods: [curious, uplift]
+  - id: the_number
+    name: The Number
+    description: One shocking number and what it really means.
+    skin: the_number
+    structure_pool: [S3]
+    voice_pool: [am_onyx]
+    music_moods: [epic, dark]
+  - id: myth_vs_reality
+    name: Myth vs Reality
+    description: A common belief and the evidence that breaks it.
+    skin: myth_vs_reality
+    structure_pool: [S2]
+    voice_pool: [af_heart, am_adam]
+    music_moods: [curious, dark]
+  - id: second_by_second
+    name: Second by Second
+    description: A scenario told as a timeline of what happens next.
+    skin: second_by_second
+    structure_pool: [S4]
+    voice_pool: [am_michael]
+    music_moods: [dark, epic]
+seed_channels:
+  - veritasium
+  - kurzgesagt
+  - markrober
+  - smartereveryday
+  - vsauce
+  - minutephysics
+  - ted-ed
+  - practicalengineering
+  - stevemould
+  - theactionlab
+  - minuteearth
+  - realengineering
+  - physicsgirl
+  - kylehill
+  - sciencetbd
+  - because-science
+  - engineerguy
+  - appliedscience
+  - night-hawkin
+  - techquickie
+blocked_topics:
+  - finance advice
+  - medical advice
+  - health advice
+  - legal advice
+  - cryptocurrency returns
+  - supplement dosages
+  - stock picks
+  - weight loss drugs
+banned_phrases:
+  - did you know
+  - have you ever
+  - in this video
+  - let's dive in
+  - mind-blowing
+  - you won't believe
+  - game-changer
+  - here's the thing
+  - essentially
+  - basically
+  - imagine this
+  - picture this
+  - welcome back

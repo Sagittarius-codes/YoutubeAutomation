@@ -1,0 +1,39 @@
+id: myth_vs_reality
+name: Myth vs Reality
+palette:
+  background: "#f5efe6"
+  text: "#191512"
+  accent: "#d1495b"
+  accent2: "#00798c"
+typography:
+  heading: "DM Serif Display"
+  body: "Inter"
+  fallback: "Georgia, serif"
+  caption_size: 62
+  weights: [400, 600]
+caption:
+  highlight: "#d1495b"
+  stroke: "#f5efe6"
+  shadow: "0 3px 14px rgba(0,0,0,0.28)"
+  max_lines: 3
+  words_visible: 4
+transitions: [cut, slide, whip, zoom_punch]
+overlays:
+  grain: 0.3
+  vignette: 0.16
+  light_leak_probability: 0.26
+motion:
+  ken_burns: [1.0, 1.1]
+  parallax: true
+image_style_prefix: "editorial still life photography, warm paper texture, soft window light, muted film colors, no text"
+music_moods: [curious, dark]
+sfx_palette: [tick, hit, whoosh, shimmer]
+safe_area:
+  top: 200
+  bottom: 400
+  right: 140
+  caption_band: [1010, 1390]
+brand:
+  show: false
+  position: top
+  opacity: 0.5

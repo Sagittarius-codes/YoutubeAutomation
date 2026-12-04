@@ -1,0 +1,12 @@
+id: S2
+name: Myth, evidence, reversal
+promise: State the popular belief as fact, then break it with evidence.
+beats:
+  - { name: hook, share: 0.09, layout: hero }
+  - { name: stakes, share: 0.1, layout: hero }
+  - { name: evidence, share: 0.13, layout: split }
+  - { name: evidence, share: 0.12, layout: number }
+  - { name: crack, share: 0.12, layout: quote }
+  - { name: truth, share: 0.16, layout: hero }
+  - { name: why it matters, share: 0.12, layout: split }
+  - { name: loop, share: 0.08, layout: hero }

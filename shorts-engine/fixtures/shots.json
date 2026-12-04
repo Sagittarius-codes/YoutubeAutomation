@@ -1,0 +1,7 @@
+{
+  "shots": [
+    { "idx": 0, "lineIndex": 0, "startWord": 0, "endWord": 4, "kind": "ai_image", "prompt": "extreme macro of a glowing glass fibre strand on black velvet, volumetric teal light, no text", "motion": "zoom_in", "emphasisWords": ["glass"], "sfxCue": "whoosh", "transitionIn": "cut", "heroImage": true },
+    { "idx": 1, "lineIndex": 1, "startWord": 0, "endWord": 5, "kind": "number", "motion": "static_punch", "overlayText": "16,000 calls", "emphasisWords": ["16,000"], "sfxCue": "hit", "transitionIn": "zoom_punch", "heroImage": false },
+    { "idx": 2, "lineIndex": 2, "startWord": 0, "endWord": 4, "kind": "ai_image", "prompt": "macro of a human hair beside a glass filament on a lab bench, shallow depth of field, no text", "motion": "pan_right", "emphasisWords": ["thinner"], "sfxCue": "tick", "transitionIn": "cut", "heroImage": false }
+  ]
+}
