@@ -100,7 +100,7 @@ program
       ["ffmpeg-static", existsSync(path.join(ROOT, "node_modules", "ffmpeg-static", process.platform === "win32" ? "ffmpeg.exe" : "ffmpeg")), "bundled"],
       ["Remotion installed", existsSync(path.join(ROOT, "node_modules", "remotion")), "node_modules/remotion"],
       ["FIREWORKS_API_KEY", Boolean(process.env.FIREWORKS_API_KEY), process.env.FIREWORKS_API_KEY ? "set" : "missing"],
-      ["PEXELS_API_KEY", Boolean(process.env.PEXELS_API_KEY), process.env.PEXELS_API_KEY ? "set" : "missing"],
+      ["PIXABAY_API_KEY", Boolean(process.env.PIXABAY_API_KEY), process.env.PIXABAY_API_KEY ? "set (stock disabled by default)" : "missing (stock disabled)"],
       ["SEARCH_API_KEY", Boolean(process.env.SEARCH_API_KEY), process.env.SEARCH_API_KEY ? "set (or Wikipedia fallback)" : "missing (Wikipedia fallback)"],
       ["YT_API_KEY", Boolean(process.env.YT_API_KEY), process.env.YT_API_KEY ? "set" : "missing (research needs it)"],
       ["YouTube OAuth", hasToken(), hasToken() ? "token present" : "missing (Studio queue mode)"],

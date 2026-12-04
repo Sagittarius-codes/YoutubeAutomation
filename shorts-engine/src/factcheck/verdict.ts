@@ -2,7 +2,8 @@ import { run } from "../core/db.ts";
 import type { LlmClient } from "../core/llm.ts";
 import { promptParts } from "../core/prompts.ts";
 import { VerdictResponseSchema } from "../core/schemas.ts";
-import { evidenceBlock, searchClaim, type Source } from "./search.ts";
+import { evidenceBlock, searchQuery, groupClaims, searchCreditsRemaining, searchCreditsLow, type Source } from "./search.ts";
+import { log } from "../core/logger.ts";
 import { extractClaims } from "./claims.ts";
 
 export type ClaimVerdict = {
@@ -31,7 +32,19 @@ export async function runFactcheck(
   const extracted = await extractClaims(llm, lines);
   const verdicts: ClaimVerdict[] = [];
   const allSources: Source[] = [];
-  let searchFailed = false;
+  let searchFailed = searchCreditsLow();
+  if (searchFailed) log.warn({ remaining: searchCreditsRemaining() }, "search credits low; videos queued in SCRIPTED");
+
+  // Group related claims into fewer queries.
+  const groups = groupClaims(extracted.claims.map((c) => c.text));
+  const sourcesByClaim = new Map<string, Source[]>();
+  if (!mock) {
+    for (const group of groups) {
+      const query = group.join(" ; ");
+      const sources = await searchQuery(query);
+      for (const text of group) sourcesByClaim.set(text, sources);
+    }
+  }
 
   for (const claim of extracted.claims) {
     const sources = mock
@@ -44,8 +57,12 @@ export async function runFactcheck(
             provider: "mock",
           },
         ]
-      : await searchClaim(claim.text);
+      : (sourcesByClaim.get(claim.text) ?? await searchQuery(claim.text));
     if (!sources.length) searchFailed = true;
+    if (!mock && searchCreditsLow()) {
+      searchFailed = true;
+      log.warn({ remaining: searchCreditsRemaining() }, "search credits low; video stays SCRIPTED");
+    }
     allSources.push(...sources);
 
     if (!sources.length) {

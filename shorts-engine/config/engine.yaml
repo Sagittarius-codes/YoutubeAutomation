@@ -1,6 +1,6 @@
 channel:
   name: LogicWeird
-  handle: REPLACE_ME
+  handle: "@LogicWeird"
   audience_tz: America/New_York
 throughput:
   videos_per_day: 2
@@ -22,6 +22,11 @@ stock:
   enabled: false
   provider: pixabay
   max_share: 0.25
+search:
+  provider: tavily
+  monthly_credit_limit: 1000
+  low_credit_threshold: 50
+  depth: basic
 budget:
   credits_usd: 20
   daily_cap_usd: 1.25

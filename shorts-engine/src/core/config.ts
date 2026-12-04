@@ -76,6 +76,14 @@ const EngineConfigSchema = z.object({
     max_active_lessons: z.number().int(),
   }),
   ids: z.object({ start: z.number().int().positive() }),
+  search: z
+    .object({
+      provider: z.enum(["tavily", "brave", "exa"]).default("tavily"),
+      monthly_credit_limit: z.number().int().positive().default(1000),
+      low_credit_threshold: z.number().int().nonnegative().default(50),
+      depth: z.enum(["basic", "advanced"]).default("basic"),
+    })
+    .default({ provider: "tavily", monthly_credit_limit: 1000, low_credit_threshold: 50, depth: "basic" }),
 });
 
 export type EngineConfig = z.infer<typeof EngineConfigSchema>;
@@ -153,6 +161,7 @@ export function loadEngineConfig(): EngineConfig {
   const cfg = EngineConfigSchema.parse(raw);
   if (process.env.CHANNEL_HANDLE) cfg.channel.handle = process.env.CHANNEL_HANDLE;
   if (process.env.CHANNEL_NAME) cfg.channel.name = process.env.CHANNEL_NAME;
+  if (process.env.SEARCH_PROVIDER) cfg.search.provider = process.env.SEARCH_PROVIDER as EngineConfig["search"]["provider"];
   engineCache = cfg;
   return cfg;
 }
