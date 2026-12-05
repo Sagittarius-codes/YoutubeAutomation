@@ -36,15 +36,21 @@ export function recentTopics(limit = 40): string[] {
   return rows.map((row) => (row.topic ?? "").toLowerCase()).filter(Boolean);
 }
 
-export async function chooseTopic(): Promise<Topic> {
+export async function chooseTopic(hint?: string): Promise<Topic> {
   const used = recentTopics();
   const seed = SEEDS[Math.floor(Math.random() * SEEDS.length)]!;
   const avoid = used.length ? `\n\nAlready used — do NOT repeat these or close variants:\n${used.map((t) => `- ${t}`).join("\n")}` : "";
 
+  // A hint is the channel owner's own idea. It overrides the random seed entirely,
+  // because a person who names a topic wants that topic, not a variation on it.
+  const direction = hint
+    ? `The channel owner wants this specific subject: "${hint}". Sharpen it into one narrow, visual, checkable topic in the same spirit — do not swap it for something else.${avoid}`
+    : `Creative direction for this pick: ${seed}.${avoid}`;
+
   return chatJSON({
     tier: "fast",
     system: SYSTEM,
-    user: `Creative direction for this pick: ${seed}.${avoid}\n\nReturn one topic.`,
+    user: `${direction}\n\nReturn one topic.`,
     schema: TopicSchema,
     maxTokens: 600,
     label: "topic",

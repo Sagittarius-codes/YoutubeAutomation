@@ -211,7 +211,7 @@ async function main(): Promise<void> {
       }
       const code = flag("code");
       if (code) upsertVideo(code, "in_progress");
-      const file = await make({ from, code, mock: has("mock") });
+      const file = await make({ from, code, mock: has("mock"), topic: flag("topic") });
       log.ok(`done: ${file}`);
       break;
     }
@@ -237,6 +237,8 @@ async function main(): Promise<void> {
       process.stdout.write(`  doctor              check ffmpeg, Fireworks, images, voice\n`);
       process.stdout.write(`  preview voice [id]  render a voice sample to listen to\n`);
       process.stdout.write(`  make [--from s]     produce one video (resumable by stage)\n`);
+      process.stdout.write(`       [--topic "…"]  your own subject instead of a picked one\n`);
+      process.stdout.write(`       [--code e007]  write into a specific video folder\n`);
       process.stdout.write(`  batch -n 2          produce several videos\n`);
       process.stdout.write(`  cost                per-video spend breakdown\n`);
       process.stdout.write(`  status              recent videos and their state\n`);

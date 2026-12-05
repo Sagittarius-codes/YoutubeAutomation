@@ -74,6 +74,9 @@ export async function renderVideo(input: RenderInput): Promise<{ file: string; s
 
     log.info(`render: ${manifest.durationInFrames} frames at ${manifest.fps}fps`);
     const started = Date.now();
+    // Log on quarter marks, not on "pct % 25 === 0": every frame below 1% rounds to
+    // zero and would print "0%" a few hundred times.
+    let lastQuarter = -1;
     await renderMedia({
       composition,
       serveUrl,
@@ -90,8 +93,10 @@ export async function renderVideo(input: RenderInput): Promise<{ file: string; s
       concurrency: Math.max(1, Math.min(3, Math.floor(os.cpus().length / 4))),
       timeoutInMilliseconds: 1_800_000,
       onProgress: ({ progress }) => {
-        const pct = Math.round(progress * 100);
-        if (pct % 25 === 0) log.info(`render: ${pct}%`);
+        const quarter = Math.floor(progress * 4);
+        if (quarter <= lastQuarter) return;
+        lastQuarter = quarter;
+        log.info(`render: ${quarter * 25}%`);
       },
     });
     log.ok(`render: encoded in ${((Date.now() - started) / 1000).toFixed(1)}s`);

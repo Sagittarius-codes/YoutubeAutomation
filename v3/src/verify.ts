@@ -21,6 +21,11 @@ For EACH claim, decide:
 - "unverifiable": no evidence either way.
 
 When overstated, write "corrected": a rewrite of the claim that the evidence does support, phrased for spoken narration.
+The correction replaces the line in the script, so it must still sound like the line it replaces: same tense and
+person, roughly the same length (within about 20%), and the same energy. Correct the fact, not the writing —
+"In Germany, red and yellow light up together before green" is a correction; "Traffic lights in some Central
+European countries display a red-plus-yellow phase prior to green" is a rewrite that kills the voice. Never
+introduce a number, name or date the evidence does not state.
 Be strict about numbers, but do not reject a claim merely because the evidence is phrased differently.
 
 Return JSON only: {"verdicts":[{"line_index":0,"verdict":"supported","corrected":"","note":""}]} — one entry per claim, in order.`;

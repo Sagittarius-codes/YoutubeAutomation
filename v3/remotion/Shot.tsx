@@ -116,11 +116,19 @@ export const Shot: React.FC<Props> = ({ shot, manifest, durationInFrames }) => {
   }
 
   if (shot.kind === "compare") {
-    const split = interpolate(progress, [0, 0.4], [50, 50], { extrapolateRight: "clamp" });
+    // The divider sweeps in from the left instead of appearing already split: a static
+    // 50/50 panel reads as two flat rectangles, the sweep reads as a comparison.
+    const split = interpolate(progress, [0, 0.45], [0, 50], { extrapolateRight: "clamp", easing: EASE });
     return (
       <div style={base}>
         <AbsoluteFill style={{ flexDirection: "row" }}>
-          <div style={{ width: `${split}%`, background: `${manifest.accent}2e`, borderRight: `6px solid ${manifest.accent}` }} />
+          <div
+            style={{
+              width: `${split}%`,
+              background: `${manifest.accent}2e`,
+              borderRight: split > 1 ? `6px solid ${manifest.accent}` : "none",
+            }}
+          />
           <div style={{ flex: 1, background: `${manifest.accent2}24` }} />
         </AbsoluteFill>
         {/* Badge sits in the upper third so it never overlaps the caption band. */}
@@ -148,7 +156,12 @@ export const Shot: React.FC<Props> = ({ shot, manifest, durationInFrames }) => {
   }
 
   if (shot.kind === "diagram") {
-    const bars = [0.92, 0.55, 0.72, 0.34];
+    // Bars are drawn only from numbers the script actually states. Four invented
+    // heights would read as a data chart and be a lie, so a diagram with no numbers
+    // falls back to equal bars, which read as decoration rather than data.
+    const stated = (shot.overlay.match(/-?\d+(?:\.\d+)?/g) ?? []).map(Number).filter((n) => Number.isFinite(n));
+    const peak = stated.length >= 2 ? Math.max(...stated.map(Math.abs)) : 0;
+    const bars = peak > 0 ? stated.map((value) => Math.max(0.12, Math.abs(value) / peak)) : [0.7, 0.7, 0.7, 0.7];
     return (
       <div style={base}>
         <Plate manifest={manifest} />

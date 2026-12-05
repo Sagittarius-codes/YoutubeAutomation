@@ -36,7 +36,7 @@ function writeJson(file: string, value: unknown): void {
   writeFileSync(file, JSON.stringify(value, null, 2), "utf8");
 }
 
-export type MakeOptions = { from?: Stage; code?: string; mock?: boolean };
+export type MakeOptions = { from?: Stage; code?: string; mock?: boolean; topic?: string };
 
 /**
  * Produces one video, stage by stage. Every stage writes its result to
@@ -56,7 +56,7 @@ export async function make(options: MakeOptions = {}): Promise<string> {
   // ---- topic
   let topic = readJson<Topic>(path.join(dir, "topic.json"));
   if (startIndex <= 0 && !topic) {
-    topic = await chooseTopic();
+    topic = await chooseTopic(options.topic);
     writeJson(path.join(dir, "topic.json"), topic);
     log.ok(`topic: ${topic.topic}`);
   }
