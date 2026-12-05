@@ -225,3 +225,30 @@ describe("synthesised audio", () => {
     }
   });
 });
+
+describe("thumbnail layout", () => {
+  it("keeps a long title inside four lines", async () => {
+    const { planThumbnail } = await import("../src/thumbnail.ts");
+    const plan = planThumbnail("Square Windows Made Planes Fall Out of the Sky");
+    expect(plan.lines.length).toBeLessThanOrEqual(4);
+    expect(plan.size).toBeGreaterThan(60);
+  });
+
+  it("sets a short title on one or two lines", async () => {
+    const { planThumbnail } = await import("../src/thumbnail.ts");
+    const plan = planThumbnail("Why Ice Is Slippery");
+    expect(plan.lines.length).toBeLessThanOrEqual(2);
+    expect(plan.size).toBe(132);
+  });
+
+  it("never emits an empty line", async () => {
+    const { planThumbnail } = await import("../src/thumbnail.ts");
+    const plan = planThumbnail("A   title   with   gaps");
+    expect(plan.lines.every((line) => line.trim().length > 0)).toBe(true);
+  });
+
+  it("falls back to the channel name for a blank title", async () => {
+    const { planThumbnail } = await import("../src/thumbnail.ts");
+    expect(planThumbnail("   ").lines.join(" ")).toBe("LOGICWEIRD");
+  });
+});

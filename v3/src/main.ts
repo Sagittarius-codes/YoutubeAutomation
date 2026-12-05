@@ -171,10 +171,12 @@ async function showPack(): Promise<void> {
   const qc = read("qc.json") as { passed?: boolean } | null;
   const video = path.join(dir, `${code}.mp4`);
   const cover = path.join(dir, "cover.jpg");
+  const thumb = path.join(dir, "thumbnail.jpg");
 
   process.stdout.write(`\n  code     ${code}\n`);
   process.stdout.write(`  video    ${existsSync(video) ? video : "(not rendered)"}\n`);
   process.stdout.write(`  cover    ${existsSync(cover) ? cover : "(none)"}\n`);
+  process.stdout.write(`  thumb    ${existsSync(thumb) ? thumb : "(none — upload cover.jpg as-is)"}\n`);
   process.stdout.write(`  qc       ${qc?.passed ? "PASSED" : "not passed"}\n`);
   process.stdout.write(`  title    ${meta?.title ?? script?.title ?? ""}   (${(meta?.title ?? script?.title ?? "").length} chars)\n`);
   process.stdout.write(`  hook     ${script?.hook ?? ""}\n`);

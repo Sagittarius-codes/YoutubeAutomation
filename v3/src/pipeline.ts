@@ -15,6 +15,7 @@ import { cueAudio, moodFor, synthBed, type Cue } from "./music.ts";
 import { buildMix, extractCover, masterToFile, muxAudio, writeWavStereo, readWav } from "./audio.ts";
 import { renderVideo } from "./render.ts";
 import { assertNoMockAssets, printQc, runQc } from "./qc.ts";
+import { makeThumbnail } from "./thumbnail.ts";
 import { paletteFor, type Manifest, type ManifestCaption, type ManifestShot } from "./manifest.ts";
 import type { Script, Shot, Topic } from "./schemas.ts";
 import { log } from "./log.ts";
@@ -234,6 +235,15 @@ export async function make(options: MakeOptions = {}): Promise<string> {
     writeJson(path.join(dir, "metadata.json"), seo);
     writeFileSync(path.join(dir, "description.txt"), descriptionWithHashtags(seo), "utf8");
     log.ok(`seo: "${seo.title}" (${seo.title.length} chars)`);
+  }
+
+  // A thumbnail is not just the hero frame: shown small in the feed, a photograph with
+  // a horizon reads as texture. Burning the title on gives the scroll a line to read.
+  // Runs after SEO so the burned text is the title people will actually see.
+  const thumbFile = path.join(dir, "thumbnail.jpg");
+  if (!existsSync(thumbFile) && existsSync(coverFile)) {
+    const thumb = await makeThumbnail(coverFile, thumbFile, seo?.title ?? script.title, paletteFor(code).accent);
+    log.ok(`thumbnail: ${path.basename(thumbFile)} (${thumb.lines.length} lines at ${thumb.fontSize}px)`);
   }
 
   const spend = spendForVideo(code);
