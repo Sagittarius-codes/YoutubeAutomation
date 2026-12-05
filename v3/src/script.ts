@@ -25,6 +25,13 @@ RULES
 - Facts must be true and checkable. If unsure of a number, describe it qualitatively.
 - Total spoken length {{MIN}} to {{MAX}} seconds at {{WPS}} words per second.
 
+EMPHASIS
+- Wrap 1-2 words per line in asterisks to mark vocal stress: the word that carries the
+  meaning, e.g. "It is *exactly* 2.54 centimeters."
+- Never wrap a whole phrase, never wrap the same word twice in a line, and leave at
+  least half the lines unmarked so the stress still means something.
+- Commas and full stops are read as real pauses, so punctuate deliberately.
+
 Return JSON only:
 {"title":"...","hook":"...","lines":[{"beat":"hook","text":"..."},...],"mood":"dark|curious|uplift|epic"}`;
 

@@ -264,6 +264,13 @@ export function muxAudio(videoFile: string, wavFile: string, outFile: string): s
   return outFile;
 }
 
+/** Crops a still into a 1080x1920 cover frame. */
+export function extractCover(source: string, outFile: string): string {
+  mkdirSync(path.dirname(outFile), { recursive: true });
+  ffmpeg(["-y", "-i", source, "-vf", "scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920", "-q:v", "2", outFile]);
+  return outFile;
+}
+
 export type Probe = {
   durationSeconds: number;
   width: number;

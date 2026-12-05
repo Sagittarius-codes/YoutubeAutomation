@@ -8,17 +8,18 @@ import { critiqueScript, writeHooks, writeScript } from "./script.ts";
 import { verifyScript } from "./verify.ts";
 import { planShots } from "./shots.ts";
 import { generateImage, imageQuality } from "./images.ts";
-import { speak, wordTimings, type WordTiming } from "./voice.ts";
+import { speak, captionText, type WordTiming } from "./voice.ts";
+import { descriptionWithHashtags, writeMetadata, type Seo } from "./seo.ts";
 import { cueAudio, moodFor, synthBed, type Cue } from "./music.ts";
-import { buildMix, masterToFile, muxAudio, writeWavMono, writeWavStereo, readWav } from "./audio.ts";
+import { buildMix, extractCover, masterToFile, muxAudio, writeWavStereo, readWav } from "./audio.ts";
 import { renderVideo } from "./render.ts";
 import { assertNoMockAssets, printQc, runQc } from "./qc.ts";
 import { paletteFor, type Manifest, type ManifestCaption, type ManifestShot } from "./manifest.ts";
 import type { Script, Shot, Topic } from "./schemas.ts";
 import { log } from "./log.ts";
 
-export type Stage = "topic" | "script" | "verify" | "shots" | "images" | "voice" | "music" | "mix" | "render" | "qc";
-const ORDER: Stage[] = ["topic", "script", "verify", "shots", "images", "voice", "music", "mix", "render", "qc"];
+export type Stage = "topic" | "script" | "verify" | "shots" | "images" | "voice" | "music" | "mix" | "render" | "qc" | "seo";
+const ORDER: Stage[] = ["topic", "script", "verify", "shots", "images", "voice", "music", "mix", "render", "qc", "seo"];
 
 function readJson<T>(file: string): T | null {
   if (!existsSync(file)) return null;
@@ -132,11 +133,12 @@ export async function make(options: MakeOptions = {}): Promise<string> {
     voiceLines = [];
     let cursor = 0.35;
     for (const [index, line] of script.lines.entries()) {
-      const audio = await speak(line.text, undefined, code);
-      const words = wordTimings(line.text, cursor, audio.seconds);
+      const audio = await speak(line.text, { code });
+      const words = audio.words.map((word) => ({ ...word, start: word.start + cursor, end: word.end + cursor }));
       voiceLines.push({ index, file: audio.file, start: cursor, seconds: audio.seconds, words });
       cursor += audio.seconds + cfg.voice.gap_seconds;
-      log.info(`voice: line ${index + 1}/${script.lines.length} ${audio.seconds.toFixed(2)}s @ ${audio.rate}Hz`);
+      const stressed = audio.words.filter((word) => word.emphasis).length;
+      log.info(`voice: line ${index + 1}/${script.lines.length} ${audio.seconds.toFixed(2)}s @ ${audio.rate}Hz${stressed ? ` · ${stressed} stressed` : ""}`);
     }
     writeJson(path.join(dir, "voice.json"), voiceLines);
   }
@@ -211,8 +213,28 @@ export async function make(options: MakeOptions = {}): Promise<string> {
   printQc(report);
   writeJson(path.join(dir, "qc.json"), report);
 
+  // ---- seo + cover
+  // The cover is the frame most likely to stop a scroll: the first hero shot.
+  const coverFile = path.join(dir, "cover.jpg");
+  if (!existsSync(coverFile)) {
+    const heroShot = manifestShotsForCover(shots);
+    const heroAsset = heroShot !== null ? assets.get(heroShot) : undefined;
+    if (heroAsset) {
+      extractCover(heroAsset, coverFile);
+      log.ok(`cover: ${path.basename(coverFile)}`);
+    }
+  }
+
+  let seo = readJson<Seo>(path.join(dir, "metadata.json"));
+  if (!seo && topic) {
+    seo = await writeMetadata(topic, script);
+    writeJson(path.join(dir, "metadata.json"), seo);
+    writeFileSync(path.join(dir, "description.txt"), descriptionWithHashtags(seo), "utf8");
+    log.ok(`seo: "${seo.title}" (${seo.title.length} chars)`);
+  }
+
   const spend = spendForVideo(code);
-  upsertVideo(code, report.passed ? "qc_passed" : "needs_edit", topic?.topic, script.title);
+  upsertVideo(code, report.passed ? "qc_passed" : "needs_edit", topic?.topic, seo?.title ?? script.title);
   log.step(
     `${code} ${report.passed ? "PASSED" : "NEEDS EDIT"} — $${spend.usd.toFixed(4)} across ${callsUsed()} LLM calls, ${providers.length} images`,
   );
@@ -222,6 +244,14 @@ export async function make(options: MakeOptions = {}): Promise<string> {
     throw new Error(`QC failed for ${code}: ${report.hardFailures.join("; ")}`);
   }
   return finalFile;
+}
+
+/** Picks the shot whose still makes the strongest thumbnail. */
+function manifestShotsForCover(shots: Shot[]): number | null {
+  const hero = shots.find((shot) => shot.hero && shot.kind === "photo");
+  if (hero) return hero.idx;
+  const firstPhoto = shots.find((shot) => shot.kind === "photo");
+  return firstPhoto ? firstPhoto.idx : null;
 }
 
 function buildManifest(input: {
@@ -307,7 +337,8 @@ function buildManifest(input: {
 
 /** Falls back to the line's own words when a quote shot has no overlay. */
 function quoteFor(script: Script, lineIndex: number): string {
-  const text = script.lines[lineIndex]?.text ?? "";
+  // Emphasis markup must never reach the screen.
+  const text = captionText(script.lines[lineIndex]?.text ?? "");
   return text.split(/\s+/).slice(0, 6).join(" ");
 }
 

@@ -69,7 +69,7 @@ async function doctor(): Promise<void> {
   log.step("doctor: Kokoro voice");
   try {
     await loadKokoro();
-    const line = await speak("This is the LogicWeird voice check.", undefined, null);
+    const line = await speak("This is the LogicWeird voice check.");
     check("voice synthesis", line.rate === 44100 && line.seconds > 0.5, `${line.seconds.toFixed(2)}s @ ${line.rate}Hz`);
     log.info(`sample: ${line.file}`);
   } catch (error) {
@@ -89,14 +89,21 @@ async function doctor(): Promise<void> {
 
 async function previewVoice(): Promise<void> {
   const cfg = config();
-  const voices = rest.filter((item) => !item.startsWith("--"));
+  // Skip the flag itself and its value, or "--text hello" is read as two voices.
+  const textFlagAt = rest.indexOf("--text");
+  const voices = rest.filter((item, index) => {
+    if (item.startsWith("--")) return false;
+    if (item === "voice") return false;
+    if (textFlagAt !== -1 && index === textFlagAt + 1) return false;
+    return true;
+  });
   const list = voices.length ? voices : [cfg.voice.default_voice, "af_bella", "am_michael", "bf_emma"];
   const dir = videoDir("voice-preview");
   const text = flag("text") ?? "The ocean looks blue because water absorbs red light, and the deeper you go, the bluer it gets.";
   log.step(`preview: ${list.length} voice(s)`);
   for (const voice of list) {
     try {
-      const line = await speak(text, voice, null);
+      const line = await speak(text, { voice });
       log.ok(`${voice.padEnd(12)} ${line.seconds.toFixed(2)}s @ ${line.rate}Hz → ${line.file}`);
     } catch (error) {
       log.error(`${voice}: ${error instanceof Error ? error.message : String(error)}`);

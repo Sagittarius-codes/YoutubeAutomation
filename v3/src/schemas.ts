@@ -95,8 +95,9 @@ export const ShotsSchema = z.object({
 export type Shot = z.infer<typeof ShotsSchema>["shots"][number];
 
 export const MetadataSchema = z.object({
-  title: z.string().min(5).max(100),
-  description: z.string().min(10).max(1500),
-  tags: z.array(z.string().max(40)).min(3).max(15),
+  title: z.string().min(5).max(140),
+  description: z.string().min(10).max(2000),
+  tags: z.array(z.string().max(40)).min(3).max(20),
+  hashtags: z.array(z.string().max(40)).default([]),
 });
 export type Metadata = z.infer<typeof MetadataSchema>;

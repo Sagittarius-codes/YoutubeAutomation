@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { totalWords } from "../src/script.ts";
 import { assertNoMockAssets } from "../src/qc.ts";
-import { wordTimings } from "../src/voice.ts";
+import { captionText, wordCount } from "../src/voice.ts";
 import { paletteFor } from "../src/manifest.ts";
 import { synthBed, cueAudio } from "../src/music.ts";
 
@@ -37,27 +37,27 @@ describe("mock asset guard", () => {
   });
 });
 
-describe("word timings", () => {
-  const timings = wordTimings("The inch is exactly 2.54 centimeters.", 10, 3);
-
-  it("returns one entry per word", () => {
-    expect(timings).toHaveLength(6);
+describe("emphasis markup", () => {
+  it("strips asterisks from caption text", () => {
+    expect(captionText("It is *exactly* 2.54 centimeters.")).toBe("It is exactly 2.54 centimeters.");
   });
 
-  it("starts at the given offset and stays inside the span", () => {
-    expect(timings[0]!.start).toBeCloseTo(10, 5);
-    expect(timings[timings.length - 1]!.end).toBeCloseTo(13, 5);
+  it("counts only real words", () => {
+    // "It is exactly 2.54 centimeters." — five words; the asterisks add none.
+    expect(wordCount("It is *exactly* 2.54 centimeters.")).toBe(5);
   });
 
-  it("is monotonic and non-overlapping", () => {
-    for (let i = 0; i < timings.length; i++) {
-      expect(timings[i]!.end).toBeGreaterThan(timings[i]!.start);
-      if (i > 0) expect(timings[i]!.start).toBeGreaterThanOrEqual(timings[i - 1]!.end - 1e-9);
-    }
+  it("leaves unmarked text untouched", () => {
+    expect(captionText("No emphasis here.")).toBe("No emphasis here.");
   });
 
-  it("returns nothing for empty text", () => {
-    expect(wordTimings("   ", 0, 1)).toEqual([]);
+  it("handles several marked words in one line", () => {
+    expect(captionText("*One* inch, *six* nations")).toBe("One inch, six nations");
+  });
+
+  it("never leaks an asterisk into captions", () => {
+    const marked = "So *grab* that *ruler* again.";
+    expect(captionText(marked)).not.toContain("*");
   });
 });
 
