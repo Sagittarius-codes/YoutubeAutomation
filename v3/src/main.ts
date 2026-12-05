@@ -7,6 +7,7 @@ import { make, ORDER, type Stage } from "./pipeline.ts";
 import { loadKokoro, speak } from "./voice.ts";
 import { FFMPEG, FFPROBE, ffmpeg } from "./audio.ts";
 import { generateImage, imageQuality } from "./images.ts";
+import { visibleSnippet, type Seo } from "./seo.ts";
 import { log } from "./log.ts";
 
 const [, , command, ...rest] = process.argv;
@@ -165,20 +166,28 @@ async function showPack(): Promise<void> {
       return null;
     }
   };
-  const meta = read("metadata.json");
+  const meta = read("metadata.json") as (Seo & Record<string, unknown>) | null;
   const script = read("script.json") as { title?: string; hook?: string } | null;
   const qc = read("qc.json") as { passed?: boolean } | null;
   const video = path.join(dir, `${code}.mp4`);
+  const cover = path.join(dir, "cover.jpg");
 
   process.stdout.write(`\n  code     ${code}\n`);
   process.stdout.write(`  video    ${existsSync(video) ? video : "(not rendered)"}\n`);
+  process.stdout.write(`  cover    ${existsSync(cover) ? cover : "(none)"}\n`);
   process.stdout.write(`  qc       ${qc?.passed ? "PASSED" : "not passed"}\n`);
-  process.stdout.write(`  title    ${(meta?.title as string) ?? script?.title ?? ""}\n`);
+  process.stdout.write(`  title    ${meta?.title ?? script?.title ?? ""}   (${(meta?.title ?? script?.title ?? "").length} chars)\n`);
   process.stdout.write(`  hook     ${script?.hook ?? ""}\n`);
-  if (meta?.description) process.stdout.write(`\n  description\n${String(meta.description).split("\n").map((l) => `    ${l}`).join("\n")}\n`);
-  if (Array.isArray(meta?.tags)) process.stdout.write(`\n  tags     ${(meta.tags as string[]).join(", ")}\n`);
+  if (meta) {
+    process.stdout.write(`  snippet  ${visibleSnippet(meta)}\n`);
+    process.stdout.write(`\n  description\n${meta.description.split("\n").map((line) => `    ${line}`).join("\n")}\n`);
+    process.stdout.write(`\n  tags     ${meta.tags.join(", ")}\n`);
+    process.stdout.write(`  hashtags ${meta.hashtags.join(" ")}\n`);
+  }
   const spend = spendForVideo(code);
-  process.stdout.write(`\n  cost     $${spend.usd.toFixed(4)} across ${spend.calls} paid call(s)\n\n`);
+  process.stdout.write(`\n  cost     $${spend.usd.toFixed(4)} across ${spend.calls} paid call(s)\n`);
+  // The description file is the thing to paste: it already ends with the hashtags.
+  if (meta) process.stdout.write(`  paste    ${path.join(dir, "description.txt")}\n\n`);
 }
 
 async function main(): Promise<void> {
