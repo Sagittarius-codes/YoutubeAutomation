@@ -113,7 +113,11 @@ function deriveTags(title: string): string[] {
 /** The full description as it should be pasted into YouTube. */
 export function descriptionWithHashtags(seo: Seo): string {
   const body = seo.description.trim();
-  return `${body}\n\n${seo.hashtags.join(" ")}`;
+  // A hashtag repeated in the body and the tag block reads as spam to YouTube's
+  // classifier, so the block only carries tags the body does not already have.
+  const present = new Set((body.match(/#[\p{L}\p{N}_]+/gu) ?? []).map((tag) => tag.toLowerCase()));
+  const tags = seo.hashtags.filter((tag) => !present.has(tag.toLowerCase()));
+  return tags.length ? `${body}\n\n${tags.join(" ")}` : body;
 }
 
 /** The first 100 characters, which is all the feed shows under the title. */

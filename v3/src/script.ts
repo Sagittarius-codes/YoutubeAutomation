@@ -1,6 +1,6 @@
 import { config } from "./config.ts";
 import { chatJSON } from "./llm.ts";
-import { CritiqueSchema, HooksSchema, ScriptSchema, type Script, type Topic } from "./schemas.ts";
+import { CritiqueSchema, HooksSchema, ScriptSchema, type Script, type ScriptLine, type Topic } from "./schemas.ts";
 import { log } from "./log.ts";
 
 const HOOK_SYSTEM = `You write opening lines for vertical Shorts that stop the scroll in under 1.5 seconds.
@@ -89,11 +89,56 @@ function normaliseScript(script: Script, hook: string, minWords: number, maxWord
   else lines[hookIndex] = { beat: "hook", text: hook };
 
   const words = totalWords(lines);
-  if (words < minWords) log.warn(`script: ${words} words is below the ${minWords} target; keeping it rather than retrying`);
-  if (words > maxWords * 1.25) {
-    throw new Error(`script: ${words} words far exceeds the ${maxWords} target — refusing to pay for a re-roll`);
+  if (words < minWords) {
+    log.warn(`script: ${words} words is below the ${minWords} target; keeping it rather than retrying`);
   }
-  return { ...script, hook, lines };
+
+  // Over-length is trimmed locally, not rejected.
+  //
+  // v2's habit of re-rolling on a failed constraint is what produced the retry storm.
+  // Dropping the least essential lines costs nothing and still ships a coherent video;
+  // the hook, payoff and loop are always preserved.
+  const trimmed = trimToBudget(lines, maxWords);
+  const finalWords = totalWords(trimmed);
+  if (finalWords < words) {
+    log.info(`script: trimmed ${words} → ${finalWords} words to fit the ${maxWords} budget`);
+  }
+  return { ...script, hook, lines: trimmed };
+}
+
+/** Cuts middle lines until the script fits, never dropping hook, payoff or loop. */
+export function trimToBudget(lines: ScriptLine[], maxWords: number): ScriptLine[] {
+  if (totalWords(lines) <= maxWords) return lines;
+
+  const protectedBeats = new Set(["hook", "payoff", "twist", "loop"]);
+  // Cut from the escalation beats inward, longest line first — the same judgement an
+  // editor makes when a script runs long.
+  const order = lines
+    .map((line, index) => ({ index, weight: protectedBeats.has(line.beat) ? 1000 : line.text.split(/\s+/).length }))
+    .sort((a, b) => b.weight - a.weight);
+
+  const removed = new Set<number>();
+  let total = totalWords(lines);
+  for (const candidate of order) {
+    if (total <= maxWords) break;
+    if (protectedBeats.has(lines[candidate.index]!.beat)) continue;
+    // Never trim to fewer than 6 lines; the renderer needs them for shot coverage.
+    if (lines.length - removed.size <= 6) break;
+    removed.add(candidate.index);
+    total -= lines[candidate.index]!.text.split(/\s+/).filter(Boolean).length;
+  }
+
+  // If removing whole lines was not enough, shorten the longest remaining ones.
+  let result = lines.filter((_, index) => !removed.has(index));
+  if (totalWords(result) > maxWords) {
+    result = result.map((line) => {
+      const words = line.text.split(/\s+/);
+      if (protectedBeats.has(line.beat) || words.length <= 8) return line;
+      const allowed = Math.max(8, Math.floor(words.length * 0.75));
+      return { ...line, text: words.slice(0, allowed).join(" ").replace(/[,;:]$/, "") + "." };
+    });
+  }
+  return result;
 }
 
 export function totalWords(lines: { text: string }[]): number {

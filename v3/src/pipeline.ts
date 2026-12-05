@@ -5,6 +5,7 @@ import { beginVideo, callsUsed } from "./llm.ts";
 import { nextCode, spendForVideo, upsertVideo } from "./db.ts";
 import { chooseTopic } from "./topic.ts";
 import { critiqueScript, writeHooks, writeScript } from "./script.ts";
+import { autoEmphasize } from "./emphasis.ts";
 import { verifyScript } from "./verify.ts";
 import { planShots } from "./shots.ts";
 import { generateImage, imageQuality } from "./images.ts";
@@ -78,7 +79,9 @@ export async function make(options: MakeOptions = {}): Promise<string> {
       script = verified;
     } else {
       const result = await verifyScript(script, script.title);
-      script = result.script;
+      // Verification rewrites corrected lines, which discards any emphasis markup, so
+      // stress is applied here - on the final wording that will actually be spoken.
+      script = autoEmphasize(result.script);
       writeJson(path.join(dir, "verified.json"), script);
       writeJson(path.join(dir, "verdicts.json"), { claims: result.claims, verdicts: result.verdicts, blocking: result.blocking });
     }

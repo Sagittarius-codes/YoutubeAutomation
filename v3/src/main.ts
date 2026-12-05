@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { apiKey, config, loadEnv, videoDir } from "./config.ts";
 import { all, spendForVideo, spendToday, spendTotal, upsertVideo } from "./db.ts";
@@ -160,7 +160,7 @@ async function showPack(): Promise<void> {
     const file = path.join(dir, name);
     if (!existsSync(file)) return null;
     try {
-      return JSON.parse(require("node:fs").readFileSync(file, "utf8")) as Record<string, unknown>;
+      return JSON.parse(readFileSync(file, "utf8")) as Record<string, unknown>;
     } catch {
       return null;
     }
