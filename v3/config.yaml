@@ -1,0 +1,73 @@
+# LogicWeird v3 — every value here is measured, not assumed.
+# Prices verified 2026-12-05 against https://docs.fireworks.ai/serverless/pricing
+# (standard serverless tier, USD per million tokens).
+
+channel:
+  name: LogicWeird
+  handle: "@LogicWeird"
+
+models:
+  # Strong model writes the script — the one place quality compounds.
+  strong: accounts/fireworks/models/glm-5p3
+  # Fast model does everything mechanical: hooks, critique, claims, verdicts, shots, metadata.
+  fast: accounts/fireworks/models/glm-5p3-flash
+
+prices:
+  # GLM 5.3:        $1.40 in / $4.40 out per Mtok
+  strong_in_per_mtok: 1.40
+  strong_out_per_mtok: 4.40
+  # GLM 5.3 Flash:  $0.15 in / $0.50 out per Mtok
+  fast_in_per_mtok: 0.15
+  fast_out_per_mtok: 0.50
+
+budget:
+  # Hard stops. The v2 disaster was a retry storm; these are absolute, not advisory.
+  credits_usd: 20.00
+  daily_cap_usd: 0.50
+  max_llm_calls_per_video: 10
+  max_usd_per_video: 0.12
+  max_images_per_video: 14
+
+video:
+  width: 1080
+  height: 1920
+  fps: 30
+  crf: 18
+  target_seconds: 35
+  min_seconds: 28
+  max_seconds: 48
+  words_per_second: 2.8
+
+voice:
+  # Kokoro is local: zero cost. 1.06 (v2) sounded rushed; 0.98 reads natural.
+  model: onnx-community/Kokoro-82M-v1.0-ONNX
+  dtype: q8
+  device: cpu
+  speed: 0.98
+  default_voice: af_heart
+  gap_seconds: 0.14
+
+images:
+  # Fireworks has NO serverless image model on this account (verified: 328 models,
+  # 0 serverless image, deployments 403). Pollinations is the free cinematic source.
+  provider: pollinations
+  endpoint: https://image.pollinations.ai/prompt
+  # Free tier: 1 image / 45 s / IP. Pacing below is enforced by the client.
+  min_seconds_between: 46
+  width: 864
+  height: 1536
+  # Pollinations stamps a watermark bottom-right; we crop it off then cover-fit.
+  crop_bottom_fraction: 0.08
+  quality: 92
+
+audio:
+  sample_rate: 48000
+  music_gain: 0.16
+  duck: 0.7
+  loudness_lufs: -14
+  true_peak_db: -2
+
+paths:
+  data: data
+  cache: data/cache
+  renders: data/renders
