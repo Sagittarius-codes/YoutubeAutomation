@@ -123,17 +123,20 @@ export const Shot: React.FC<Props> = ({ shot, manifest, durationInFrames }) => {
           <div style={{ width: `${split}%`, background: `${manifest.accent}2e`, borderRight: `6px solid ${manifest.accent}` }} />
           <div style={{ flex: 1, background: `${manifest.accent2}24` }} />
         </AbsoluteFill>
-        <AbsoluteFill style={{ justifyContent: "center", alignItems: "center" }}>
+        {/* Badge sits in the upper third so it never overlaps the caption band. */}
+        <AbsoluteFill style={{ justifyContent: "flex-start", alignItems: "center", padding: "420px 60px 0" }}>
           <div
             style={{
               background: manifest.background,
               color: "#fff",
-              padding: "16px 42px",
+              padding: "18px 46px",
               borderRadius: 999,
-              fontSize: 46,
+              fontSize: 48,
               fontWeight: 900,
-              letterSpacing: 4,
+              letterSpacing: 2,
+              textAlign: "center",
               border: `4px solid ${manifest.accent}`,
+              boxShadow: "0 12px 40px rgba(0,0,0,0.6)",
               transform: `scale(${interpolate(progress, [0, 0.3], [0.7, 1], { extrapolateRight: "clamp" })})`,
             }}
           >

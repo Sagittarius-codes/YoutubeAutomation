@@ -83,7 +83,11 @@ export async function renderVideo(input: RenderInput): Promise<{ file: string; s
       puppeteerInstance: browser,
       crf: cfg.video.crf,
       pixelFormat: "yuv420p",
-      concurrency: Math.max(1, Math.floor(os.cpus().length / 2)),
+      // Capped at 3. This machine has 16 cores, so cpus/2 spawned 8 Chromium
+      // workers, which saturated the CPU and left orphaned browsers behind when the
+      // render was interrupted. A small worker pool is slower in theory but actually
+      // finishes, which is what matters.
+      concurrency: Math.max(1, Math.min(3, Math.floor(os.cpus().length / 4))),
       timeoutInMilliseconds: 1_800_000,
       onProgress: ({ progress }) => {
         const pct = Math.round(progress * 100);

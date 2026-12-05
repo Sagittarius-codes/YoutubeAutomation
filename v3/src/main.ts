@@ -140,6 +140,40 @@ async function status(): Promise<void> {
   }
 }
 
+/** Prints the upload-ready metadata for a finished video. */
+async function showPack(): Promise<void> {
+  const code = rest[0];
+  if (!code) {
+    log.error("usage: v3 pack <code>");
+    process.exitCode = 1;
+    return;
+  }
+  const dir = videoDir(code);
+  const read = (name: string) => {
+    const file = path.join(dir, name);
+    if (!existsSync(file)) return null;
+    try {
+      return JSON.parse(require("node:fs").readFileSync(file, "utf8")) as Record<string, unknown>;
+    } catch {
+      return null;
+    }
+  };
+  const meta = read("metadata.json");
+  const script = read("script.json") as { title?: string; hook?: string } | null;
+  const qc = read("qc.json") as { passed?: boolean } | null;
+  const video = path.join(dir, `${code}.mp4`);
+
+  process.stdout.write(`\n  code     ${code}\n`);
+  process.stdout.write(`  video    ${existsSync(video) ? video : "(not rendered)"}\n`);
+  process.stdout.write(`  qc       ${qc?.passed ? "PASSED" : "not passed"}\n`);
+  process.stdout.write(`  title    ${(meta?.title as string) ?? script?.title ?? ""}\n`);
+  process.stdout.write(`  hook     ${script?.hook ?? ""}\n`);
+  if (meta?.description) process.stdout.write(`\n  description\n${String(meta.description).split("\n").map((l) => `    ${l}`).join("\n")}\n`);
+  if (Array.isArray(meta?.tags)) process.stdout.write(`\n  tags     ${(meta.tags as string[]).join(", ")}\n`);
+  const spend = spendForVideo(code);
+  process.stdout.write(`\n  cost     $${spend.usd.toFixed(4)} across ${spend.calls} paid call(s)\n\n`);
+}
+
 async function main(): Promise<void> {
   loadEnv();
   switch (command) {
@@ -177,14 +211,18 @@ async function main(): Promise<void> {
     case "status":
       await status();
       break;
+    case "pack":
+      await showPack();
+      break;
     default:
-      log.info("usage: v3 <doctor|preview voice|make|batch|cost|status>");
+      log.info("usage: v3 <doctor|preview voice|make|batch|cost|status|pack>");
       process.stdout.write(`  doctor              check ffmpeg, Fireworks, images, voice\n`);
       process.stdout.write(`  preview voice [id]  render a voice sample to listen to\n`);
       process.stdout.write(`  make [--from s]     produce one video (resumable by stage)\n`);
       process.stdout.write(`  batch -n 2          produce several videos\n`);
       process.stdout.write(`  cost                per-video spend breakdown\n`);
       process.stdout.write(`  status              recent videos and their state\n`);
+      process.stdout.write(`  pack <code>         title, description and tags for upload\n`);
   }
 }
 
