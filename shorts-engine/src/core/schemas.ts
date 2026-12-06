@@ -160,10 +160,10 @@ export const HookTemplateSchema = z.object({
 export const HookExtractionSchema = z.object({
   hooks: z.array(
     z.object({
-      first_sentence: z.string(),
-      template: z.string().max(140),
-      hook_type: HookTypeSchema,
-      mechanic: z.string(),
+      first_sentence: z.string().default(""),
+      template: z.string().max(500),
+      hook_type: HookTypeSchema.catch("Question"),
+      mechanic: z.string().default("information gap"),
     }),
   ),
 });

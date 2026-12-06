@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { existsSync } from "node:fs";
+import { spawnSync } from "node:child_process";
 import path from "node:path";
 import { Command } from "commander";
 import { all, get, run } from "./db.ts";
@@ -92,24 +93,89 @@ program
 program
   .command("doctor")
   .description("Check environment, keys and tools")
-  .action(() => {
+  .action(async () => {
     loadEnv();
     const cfg = loadEngineConfig();
+    const mock = Boolean(program.opts().mock);
+
+    const ffmpegPath = path.join(ROOT, "node_modules", "ffmpeg-static", process.platform === "win32" ? "ffmpeg.exe" : "ffmpeg");
+    const ffprobePath = path.join(ROOT, "node_modules", "ffprobe-static", "bin", process.platform === "win32" ? "win32" : process.platform, process.arch === "ia32" ? "ia32" : "x64", process.platform === "win32" ? "ffprobe.exe" : "ffprobe");
+    const ffmpegOk = existsSync(ffmpegPath) && spawnSync(ffmpegPath, ["-version"], { stdio: "ignore" }).status === 0;
+    const ffprobeOk = existsSync(ffprobePath) && spawnSync(ffprobePath, ["-version"], { stdio: "ignore" }).status === 0;
+    const ytDlpProbe = spawnSync(process.platform === "win32" ? "yt-dlp.exe" : "yt-dlp", ["--version"], { stdio: "ignore" });
+    const ytDlpOk = ytDlpProbe.status === 0;
+
     const checks: [string, boolean, string][] = [
       ["Node >= 22", Number(process.versions.node.split(".")[0]) >= 22, process.version],
-      ["ffmpeg-static", existsSync(path.join(ROOT, "node_modules", "ffmpeg-static", process.platform === "win32" ? "ffmpeg.exe" : "ffmpeg")), "bundled"],
+      ["ffmpeg", ffmpegOk, ffmpegOk ? "available" : "missing"],
+      ["ffprobe", ffprobeOk, ffprobeOk ? "available" : "missing"],
+      ["yt-dlp", ytDlpOk, ytDlpOk ? "installed" : "missing (optional, needed for transcripts)"],
       ["Remotion installed", existsSync(path.join(ROOT, "node_modules", "remotion")), "node_modules/remotion"],
       ["FIREWORKS_API_KEY", Boolean(process.env.FIREWORKS_API_KEY), process.env.FIREWORKS_API_KEY ? "set" : "missing"],
       ["PIXABAY_API_KEY", Boolean(process.env.PIXABAY_API_KEY), process.env.PIXABAY_API_KEY ? "set (stock disabled by default)" : "missing (stock disabled)"],
       ["SEARCH_API_KEY", Boolean(process.env.SEARCH_API_KEY), process.env.SEARCH_API_KEY ? "set (or Wikipedia fallback)" : "missing (Wikipedia fallback)"],
+      ["YT_CLIENT_ID", Boolean(process.env.YT_CLIENT_ID), process.env.YT_CLIENT_ID ? "set" : "missing"],
+      ["YT_CLIENT_SECRET", Boolean(process.env.YT_CLIENT_SECRET), process.env.YT_CLIENT_SECRET ? "set" : "missing"],
       ["YT_API_KEY", Boolean(process.env.YT_API_KEY), process.env.YT_API_KEY ? "set" : "missing (research needs it)"],
+      ["NOTIFY_WEBHOOK_URL", Boolean(process.env.NOTIFY_WEBHOOK_URL), process.env.NOTIFY_WEBHOOK_URL ? "set" : "optional"],
       ["YouTube OAuth", hasToken(), hasToken() ? "token present" : "missing (Studio queue mode)"],
       ["Channel handle", cfg.channel.handle !== "REPLACE_ME", cfg.channel.handle],
       ["Niche/series", loadNiche().series.length >= 1, `${loadNiche().series.length} series`],
     ];
     console.log("");
     for (const [name, ok, detail] of checks) console.log(`${ok ? "ok  " : "MISS"}  ${name.padEnd(22)} ${detail}`);
-    console.log("\nyt-dlp: optional, needed for real outlier transcripts");
+
+    if (mock) {
+      console.log("\nLive calls skipped (--mock).");
+      console.log();
+      return;
+    }
+
+    // Tiny live call to Fireworks.
+    try {
+      const fwKey = process.env.FIREWORKS_API_KEY;
+      if (!fwKey) throw new Error("FIREWORKS_API_KEY not set");
+      const res = await fetch("https://api.fireworks.ai/inference/v1/chat/completions", {
+        method: "POST",
+        headers: { "content-type": "application/json", authorization: `Bearer ${fwKey}` },
+        body: JSON.stringify({
+          model: cfg.models.fast,
+          messages: [{ role: "user", content: 'Reply with JSON: {"ok":true}' }],
+          max_tokens: 16,
+          response_format: { type: "json_object" },
+        }),
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const json = (await res.json()) as { choices?: { message?: { content?: string } }[]; usage?: { prompt_tokens?: number; completion_tokens?: number } };
+      const content = json.choices?.[0]?.message?.content ?? "";
+      const inTok = json.usage?.prompt_tokens ?? 0;
+      const outTok = json.usage?.completion_tokens ?? 0;
+      const usd = (inTok / 1_000_000) * cfg.prices.fast_in_per_mtok + (outTok / 1_000_000) * cfg.prices.fast_out_per_mtok;
+      const { recordCost } = await import("./ledger.ts");
+      recordCost({ stage: "doctor", provider: "fireworks", model: cfg.models.fast, unitsIn: inTok, unitsOut: outTok, usd, mock: false });
+      console.log(`ok   Fireworks live call  ${content.slice(0, 60)}`);
+    } catch (error) {
+      console.log(`MISS  Fireworks live call  ${error instanceof Error ? error.message : String(error)}`);
+    }
+
+    // Tiny live call to Tavily.
+    try {
+      const searchKey = process.env.SEARCH_API_KEY;
+      if (!searchKey) throw new Error("SEARCH_API_KEY not set");
+      const res = await fetch("https://api.tavily.com/search", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ api_key: searchKey, query: "test", max_results: 1, search_depth: "basic" }),
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const json = (await res.json()) as { results?: unknown[] };
+      const { recordCost } = await import("./ledger.ts");
+      recordCost({ stage: "doctor", provider: "tavily", model: "basic", unitsOut: 1, usd: 0, mock: false });
+      console.log(`ok   Tavily live call      ${json.results?.length ?? 0} result(s)`);
+    } catch (error) {
+      console.log(`MISS  Tavily live call      ${error instanceof Error ? error.message : String(error)}`);
+    }
+
     console.log();
   });
 
