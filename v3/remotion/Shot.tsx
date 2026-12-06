@@ -165,7 +165,9 @@ export const Shot: React.FC<Props> = ({ shot, manifest, durationInFrames }) => {
     return (
       <div style={base}>
         <Plate manifest={manifest} />
-        <AbsoluteFill style={{ justifyContent: "center", alignItems: "center", gap: 30, padding: "0 120px" }}>
+        {/* Anchored to the upper half: centred vertically, the bars and their label ran
+            straight into the caption band at y 1010. */}
+        <AbsoluteFill style={{ justifyContent: "flex-start", alignItems: "center", gap: 30, padding: "400px 120px 0" }}>
           {bars.map((width, index) => {
             const grow = interpolate(progress, [index * 0.08, 0.5 + index * 0.08], [0, width], { extrapolateRight: "clamp" });
             return (
