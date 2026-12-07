@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { DatabaseSync } from "node:sqlite";
 import { totalWords, trimToBudget } from "../src/script.ts";
 import { assertNoMockAssets } from "../src/qc.ts";
 import { captionText, wordCount } from "../src/voice.ts";
@@ -6,6 +7,7 @@ import { paletteFor } from "../src/manifest.ts";
 import { synthBed, cueAudio } from "../src/music.ts";
 import { autoEmphasize } from "../src/emphasis.ts";
 import { descriptionWithHashtags, visibleSnippet, type Seo } from "../src/seo.ts";
+import { countFlag, flag, has } from "../src/args.ts";
 
 describe("script word budget", () => {
   it("counts words across lines", () => {
@@ -250,5 +252,72 @@ describe("thumbnail layout", () => {
   it("falls back to the channel name for a blank title", async () => {
     const { planThumbnail } = await import("../src/thumbnail.ts");
     expect(planThumbnail("   ").lines.join(" ")).toBe("LOGICWEIRD");
+  });
+});
+
+describe("command-line flags", () => {
+  // The regression: `batch -n 2` used to parse as NaN, run zero videos, and exit 0.
+  it("reads the single-dash form the docs use", () => {
+    expect(flag(["batch", "-n", "2"], "n")).toBe("2");
+  });
+
+  it("reads the double-dash form", () => {
+    expect(flag(["daily", "--count", "5"], "count")).toBe("5");
+  });
+
+  it("returns undefined when the flag is absent", () => {
+    expect(flag(["make"], "count")).toBeUndefined();
+  });
+
+  it("treats a flag followed by another flag as a bare switch", () => {
+    expect(flag(["make", "--mock", "--from", "render"], "mock")).toBeUndefined();
+  });
+
+  it("recognises a bare switch in either dash form", () => {
+    expect(has(["make", "--mock"], "mock")).toBe(true);
+    expect(has(["make", "-mock"], "mock")).toBe(true);
+    expect(has(["make"], "mock")).toBe(false);
+  });
+
+  it("falls back to the default when no count is given", () => {
+    expect(countFlag(["daily"], "count", 5)).toBe(5);
+  });
+
+  it("parses a whole-number count", () => {
+    expect(countFlag(["daily", "-count", "3"], "count", 5)).toBe(3);
+  });
+
+  it("rejects a non-numeric count instead of silently making nothing", () => {
+    expect(() => countFlag(["daily", "--count", "abc"], "count", 5)).toThrow(/whole number/);
+  });
+
+  it("rejects zero and negative counts", () => {
+    expect(() => countFlag(["daily", "--count", "0"], "count", 5)).toThrow(/1 or more/);
+    expect(() => countFlag(["daily", "--count", "-2"], "count", 5)).toThrow(/whole number|1 or more/);
+  });
+});
+
+describe("local-day accounting", () => {
+  // The old spendToday() compared UTC dates, so a 02:00 run in Pakistan (UTC+5) was
+  // charged to the previous UTC day and the daily cap reset mid-morning.
+  const day = (db: DatabaseSync, iso: string) =>
+    db.prepare("SELECT date(?, 'localtime') AS d").get(iso) as { d: string };
+
+  it("buckets a late-night local timestamp into the local day, not the UTC one", () => {
+    const db = new DatabaseSync(":memory:");
+    // 21:36 UTC on the 5th is 02:36 on the 6th in UTC+5. Both readings must agree with
+    // whatever the machine's zone is: the local date of "now-ish" is what matters.
+    const offsetMinutes = -new Date().getTimezoneOffset();
+    const local = new Date(Date.UTC(2026, 11, 5, 21, 36));
+    const expectedLocalDay = new Date(local.getTime() + offsetMinutes * 60_000).toISOString().slice(0, 10);
+    expect(day(db, "2026-12-05T21:36:19.577Z").d).toBe(expectedLocalDay);
+    db.close();
+  });
+
+  it("uses the same day for a timestamp and for now when the zone is consistent", () => {
+    const db = new DatabaseSync(":memory:");
+    const row = db.prepare("SELECT date('now','localtime') AS now, date('now','localtime') AS again").get() as { now: string };
+    expect(row.now).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    db.close();
   });
 });

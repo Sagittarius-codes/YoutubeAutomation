@@ -29,6 +29,8 @@
 Then it shows the video on a local dashboard for one-tap approval, schedules the YouTube upload, replies to comments, and evaluates performance 3 days later — feeding both the lesson bank and the genre engine.
 
 > **Full Setup Manual:** See [`WORKFLOW_SETUP_GUIDE.pdf`](WORKFLOW_SETUP_GUIDE.pdf) or [`SETUP.md`](SETUP.md) for step-by-step instructions.
+>
+> **v3 Reels pipeline:** [`v3/GUIDE.md`](v3/GUIDE.md) — the lean, cheap Shorts engine, including how to run five reels a day automatically.
 
 ---
 
