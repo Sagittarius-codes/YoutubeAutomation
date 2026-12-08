@@ -6,11 +6,12 @@ import { ROOT, apiKey, config, loadEnv, videoDir } from "./config.ts";
 import { all, madeToday, nextCode, spendForVideo, spendToday, spendTotal, unfinishedToday, upsertVideo } from "./db.ts";
 import { BudgetError } from "./llm.ts";
 import { countFlag as countFlagIn, flag as flagIn, has as hasIn } from "./args.ts";
+import { hasOAuth, publish } from "./publish.ts";
 import { make, ORDER, type Stage } from "./pipeline.ts";
 import { loadKokoro, speak } from "./voice.ts";
 import { FFMPEG, FFPROBE, ffmpeg } from "./audio.ts";
 import { generateImage, imageQuality } from "./images.ts";
-import { visibleSnippet, type Seo } from "./seo.ts";
+import { descriptionWithHashtags, visibleSnippet, type Seo } from "./seo.ts";
 import { log } from "./log.ts";
 
 const [, , command, ...rest] = process.argv;
@@ -152,6 +153,61 @@ async function status(): Promise<void> {
 }
 
 /** Prints the upload-ready metadata for a finished video. */
+async function publishOne(code: string): Promise<void> {
+  const dir = videoDir(code);
+  const videoFile = path.join(dir, `${code}.mp4`);
+  const metaFile = path.join(dir, "metadata.json");
+  if (!existsSync(videoFile)) throw new Error(`publish: ${code} has no rendered video`);
+  if (!existsSync(metaFile)) throw new Error(`publish: ${code} has no metadata.json — run  v3 make --code ${code} --from seo`);
+
+  const meta = JSON.parse(readFileSync(metaFile, "utf8")) as Seo;
+  const privacy = (flag("privacy") ?? "private") as "private" | "unlisted" | "public";
+  if (!["private", "unlisted", "public"].includes(privacy)) {
+    throw new Error(`--privacy must be private, unlisted or public (got "${privacy}")`);
+  }
+
+  const thumb = path.join(dir, "thumbnail.jpg");
+  const result = await publish({
+    code,
+    videoFile,
+    thumbnailFile: existsSync(thumb) ? thumb : null,
+    title: meta.title,
+    description: descriptionWithHashtags(meta),
+    tags: meta.tags,
+    privacy,
+    publishAt: flag("at"),
+  });
+
+  log.ok(`publish: ${code} → ${result.url}`);
+  log.info(`  privacy ${result.privacy}${result.privacy !== privacy ? ` (YouTube downgraded from ${privacy} — the project has not passed the API audit)` : ""}`);
+  log.info(`  thumbnail ${result.thumbnailSet ? "set" : "not set"}`);
+}
+
+/** Uploads every finished reel that has not been published yet. */
+async function publishPending(): Promise<void> {
+  const privacy = (flag("privacy") ?? "private") as "private" | "unlisted" | "public";
+  const rows = all<{ code: string }>(
+    "SELECT code FROM videos WHERE state = 'qc_passed' ORDER BY code",
+  );
+  if (!rows.length) {
+    log.info("publish: nothing waiting — no video is in the qc_passed state");
+    return;
+  }
+  log.step(`publish: ${rows.length} finished reel(s) not yet uploaded`);
+  let ok = 0;
+  for (const row of rows) {
+    try {
+      await publishOne(row.code);
+      ok++;
+    } catch (error) {
+      // One failure must not stop the rest, same rule the daily runner follows.
+      log.error(`publish: ${row.code} failed — ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+  log.step(`publish: ${ok}/${rows.length} uploaded`);
+  if (ok < rows.length) process.exitCode = 1;
+}
+
 async function showPack(): Promise<void> {
   const code = rest[0];
   if (!code) {
@@ -221,6 +277,9 @@ async function daily(): Promise<void> {
 
   if (remaining === 0) {
     log.ok("daily: quota already met for today");
+    // A second run in the day is still useful when publishing is on: reels made earlier
+    // (or a run that died before upload) get pushed without making anything new.
+    if (has("publish")) await publishPending();
     return;
   }
 
@@ -268,7 +327,12 @@ async function daily(): Promise<void> {
 
   const met = done.count + produced >= target;
   if (!met) process.exitCode = 1;
-  if (produced) log.info(`daily: upload with  v3 pack <code>  for each: ${[...made, ...needsEdit].join(", ")}`);
+  if (has("publish")) {
+    // Uploads everything in qc_passed, which includes any backlog from earlier days.
+    await publishPending();
+  } else if (produced) {
+    log.info(`daily: upload with  v3 pack <code>  for each: ${[...made, ...needsEdit].join(", ")}`);
+  }
 }
 
 /**
@@ -289,18 +353,29 @@ async function schedule(): Promise<void> {
   const time = flag("time") ?? "22:00";
   const count = countFlag("count", 5);
   const name = flag("name") ?? "LogicWeird v3 Daily";
+  // Publishing is on unless the operator explicitly opts out. A scheduled run that makes
+  // reels and never uploads is not "fully automatic", which is the whole point.
+  const publishing = !has("no-publish");
+  const privacy = flag("privacy") ?? "private";
   const logFile = path.join(ROOT, "data", "daily.log");
   const tsx = path.join(ROOT, "node_modules", "tsx", "dist", "cli.mjs");
   if (!existsSync(tsx)) throw new Error(`schedule: tsx not found at ${tsx} — run npm install first`);
+  if (publishing && !hasOAuth()) {
+    throw new Error(
+      "schedule: --publish needs a YouTube login, and none was found at data/youtube-token.json.\n" +
+        "  Run  node agent.mjs login  from the repo root once, or re-run schedule with --no-publish.",
+    );
+  }
 
   // The wrapper lives outside data/ so a clean of generated media cannot remove it.
   const wrapper = path.join(ROOT, "run-daily.cmd");
+  const publishArgs = publishing ? ` --publish --privacy ${privacy}` : "";
   const script = [
     "@echo off",
-    "REM Generated by: v3 schedule — edit the task time with `v3 schedule --time HH:MM` instead.",
+    "REM Generated by: v3 schedule — change the time with `v3 schedule --time HH:MM` instead.",
     "chcp 65001 >nul",
     `cd /d "${ROOT}"`,
-    `"${process.execPath}" "${tsx}" src/main.ts daily --count ${count} >> "${logFile}" 2>&1`,
+    `"${process.execPath}" "${tsx}" src/main.ts daily --count ${count}${publishArgs} >> "${logFile}" 2>&1`,
     "",
   ].join("\r\n");
   writeFileSync(wrapper, script, "utf8");
@@ -398,8 +473,20 @@ async function main(): Promise<void> {
     case "pack":
       await showPack();
       break;
+    case "publish": {
+      // No code means "upload everything finished that has not gone up yet".
+      const code = rest.find((item) => !item.startsWith("-") && /^e\d{3}$/.test(item));
+      if (!hasOAuth()) {
+        log.error("publish: no YouTube login. Run  node agent.mjs login  from the repo root once.");
+        process.exitCode = 1;
+        break;
+      }
+      if (code) await publishOne(code);
+      else await publishPending();
+      break;
+    }
     default:
-      log.info("usage: v3 <doctor|preview voice|make|batch|daily|schedule|unschedule|cost|status|pack>");
+      log.info("usage: v3 <doctor|preview voice|make|batch|daily|schedule|unschedule|cost|status|pack|publish>");
       process.stdout.write(`  doctor              check ffmpeg, Fireworks, images, voice\n`);
       process.stdout.write(`  preview voice [id]  render a voice sample to listen to\n`);
       process.stdout.write(`  make [--from s]     produce one video (resumable by stage)\n`);
@@ -407,11 +494,15 @@ async function main(): Promise<void> {
       process.stdout.write(`       [--code e007]  write into a specific video folder\n`);
       process.stdout.write(`  batch -n 2          produce several videos (stops on the first failure)\n`);
       process.stdout.write(`  daily [--count 5]   make today's quota, resuming unfinished work\n`);
+      process.stdout.write(`       [--publish]    then upload every finished reel to YouTube\n`);
       process.stdout.write(`  schedule [--time 06:00] [--count 5]   run daily automatically every day\n`);
       process.stdout.write(`  unschedule          remove the scheduled task\n`);
       process.stdout.write(`  cost                per-video spend breakdown\n`);
       process.stdout.write(`  status              recent videos and their state\n`);
       process.stdout.write(`  pack <code>         title, description and tags for upload\n`);
+      process.stdout.write(`  publish [code]      upload to YouTube (all finished reels if no code)\n`);
+      process.stdout.write(`       [--privacy private|unlisted|public]\n`);
+      process.stdout.write(`       [--at "2026-12-09T18:00:00Z"]  schedule instead of posting now\n`);
   }
 }
 
