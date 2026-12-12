@@ -1,8 +1,11 @@
 #!/usr/bin/env node
+import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { apiKey, config, loadEnv, videoDir } from "./config.ts";
-import { all, spendForVideo, spendToday, spendTotal, upsertVideo } from "./db.ts";
+import { ROOT, apiKey, config, loadEnv, videoDir } from "./config.ts";
+import { all, madeToday, nextCode, spendForVideo, spendToday, spendTotal, unfinishedToday, upsertVideo } from "./db.ts";
+import { BudgetError } from "./llm.ts";
+import { countFlag as countFlagIn, flag as flagIn, has as hasIn } from "./args.ts";
 import { make, ORDER, type Stage } from "./pipeline.ts";
 import { loadKokoro, speak } from "./voice.ts";
 import { FFMPEG, FFPROBE, ffmpeg } from "./audio.ts";
@@ -12,15 +15,15 @@ import { log } from "./log.ts";
 
 const [, , command, ...rest] = process.argv;
 
-function flag(name: string): string | undefined {
-  const index = rest.indexOf(`--${name}`);
-  if (index === -1) return undefined;
-  return rest[index + 1];
-}
-
-function has(name: string): boolean {
-  return rest.includes(`--${name}`);
-}
+/**
+ * Reads a flag as either `--name value` or `-name value`.
+ *
+ * Both forms are accepted; the parsing and its regression tests live in args.ts so
+ * they can be tested without executing this CLI.
+ */
+const flag = (name: string) => flagIn(rest, name);
+const has = (name: string) => hasIn(rest, name);
+const countFlag = (name: string, fallback: number) => countFlagIn(rest, name, fallback);
 
 async function doctor(): Promise<void> {
   const cfg = config();
@@ -192,6 +195,120 @@ async function showPack(): Promise<void> {
   if (meta) process.stdout.write(`  paste    ${path.join(dir, "description.txt")}\n\n`);
 }
 
+/**
+ * Produces the day's quota of videos, one at a time, and never lets one failure stop
+ * the rest.
+ *
+ * Why this exists separately from `batch`: `batch` rethrows on the first error, so a
+ * single bad LLM reply at 6am would leave the channel with zero videos instead of four.
+ * Here every video is its own try/catch, the run reports what it made, and the exit
+ * code is non-zero only when the quota was not met — which is what the scheduler checks.
+ *
+ * Resuming: a video that died mid-way is left as `in_progress` and gets retried from its
+ * last finished stage on the next attempt, so a rate-limit stall at the image stage does
+ * not pay for the script again.
+ */
+async function daily(): Promise<void> {
+  const cfg = config();
+  const target = countFlag("count", 5);
+  const mock = has("mock");
+
+  // The budget guard throws BudgetError from inside make(); catching it here stops the
+  // whole run rather than burning through five failures that all say the same thing.
+  const done = madeToday();
+  const remaining = Math.max(0, target - done.count);
+  log.step(`daily: target ${target}, already made today ${done.count}${done.codes.length ? ` (${done.codes.join(", ")})` : ""}, ${remaining} to go`);
+
+  if (remaining === 0) {
+    log.ok("daily: quota already met for today");
+    return;
+  }
+
+  const retryable = unfinishedToday();
+  if (retryable.length) log.info(`daily: resuming unfinished video(s) ${retryable.join(", ")}`);
+
+  const made: string[] = [];
+  const needsEdit: string[] = [];
+  const failed: { code?: string; error: string }[] = [];
+  let stoppedByBudget: string | null = null;
+
+  for (let i = 0; i < remaining; i++) {
+    // Allocate the code here rather than inside make(), so a video that fails still has
+    // a known code to report. make() records the row before its first paid call, so
+    // nextCode() advances even when the attempt dies.
+    const code = retryable[i] ?? nextCode();
+    log.step(`daily: video ${done.count + i + 1}/${target}${retryable[i] ? ` (resume ${code})` : ""}`);
+    try {
+      await make({ code, mock });
+      made.push(code);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      if (error instanceof BudgetError) {
+        stoppedByBudget = message;
+        log.warn(`daily: stopping — ${message}`);
+        break;
+      }
+      // A QC failure has already written the video and its metadata; it is still a
+      // usable artifact, just one that needs a human look, so it counts as made.
+      if (/^QC failed/.test(message)) {
+        needsEdit.push(code);
+        log.warn(`daily: ${code} needs an edit — ${message}`);
+      } else {
+        failed.push({ code, error: message });
+        log.error(`daily: video ${done.count + i + 1} failed — ${message}`);
+      }
+    }
+    log.info(`daily: spend today $${spendToday().toFixed(4)} / $${cfg.budget.daily_cap_usd}`);
+  }
+
+  const produced = made.length + needsEdit.length;
+  log.step(`daily: ${produced}/${target} made${needsEdit.length ? ` (${needsEdit.length} need an edit)` : ""}, ${failed.length} failed`);
+  for (const item of failed) log.error(`  ${item.code ?? "(new)"}: ${item.error.slice(0, 200)}`);
+  if (stoppedByBudget) log.warn(`daily: halted by budget — ${stoppedByBudget}`);
+
+  const met = done.count + produced >= target;
+  if (!met) process.exitCode = 1;
+  if (produced) log.info(`daily: upload with  v3 pack <code>  for each: ${[...made, ...needsEdit].join(", ")}`);
+}
+
+/**
+ * Registers a Windows Task Scheduler job that runs `v3 daily` every morning.
+ *
+ * `schtasks` is used directly (as agent.mjs does) so there is no extra dependency. The
+ * task runs from this checkout and appends to data/daily.log, which is where you look
+ * when a morning produced fewer videos than expected.
+ */
+async function schedule(): Promise<void> {
+  if (process.platform !== "win32") {
+    throw new Error("schedule: only Windows Task Scheduler is supported here; on macOS/Linux use cron with `npm run daily`");
+  }
+  const time = flag("time") ?? "06:00";
+  const count = countFlag("count", 5);
+  const name = flag("name") ?? "LogicWeird v3 Daily";
+  const logFile = path.join(ROOT, "data", "daily.log");
+  const tsx = path.join(ROOT, "node_modules", "tsx", "dist", "cli.mjs");
+  if (!existsSync(tsx)) throw new Error(`schedule: tsx not found at ${tsx} — run npm install first`);
+
+  // /TR is one command line, so the quoting has to survive cmd.exe. `chcp 65001` keeps
+  // the log readable, and the `>>` append means each morning's run is kept.
+  const command = `cmd /c chcp 65001 >nul && cd /d "${ROOT}" && "${process.execPath}" "${tsx}" src/main.ts daily --count ${count} >> "${logFile}" 2>&1`;
+
+  execFileSync("schtasks", ["/Create", "/F", "/TN", name, "/SC", "DAILY", "/ST", time, "/TR", command], { stdio: "inherit" });
+  log.ok(`schedule: "${name}" will run  v3 daily --count ${count}  every day at ${time}`);
+  log.info(`log: ${logFile}`);
+  log.info(`remove with:  schtasks /Delete /TN "${name}" /F`);
+}
+
+async function unschedule(): Promise<void> {
+  const name = flag("name") ?? "LogicWeird v3 Daily";
+  try {
+    execFileSync("schtasks", ["/Delete", "/TN", name, "/F"], { stdio: "inherit" });
+    log.ok(`schedule: removed "${name}"`);
+  } catch {
+    log.warn(`schedule: no task named "${name}"`);
+  }
+}
+
 async function main(): Promise<void> {
   loadEnv();
   switch (command) {
@@ -216,13 +333,22 @@ async function main(): Promise<void> {
       break;
     }
     case "batch": {
-      const count = Number(flag("n") ?? 1);
+      const count = countFlag("n", 1);
       for (let i = 0; i < count; i++) {
         log.step(`batch ${i + 1}/${count}`);
         await make({ mock: has("mock") });
       }
       break;
     }
+    case "daily":
+      await daily();
+      break;
+    case "schedule":
+      await schedule();
+      break;
+    case "unschedule":
+      await unschedule();
+      break;
     case "cost":
       await cost();
       break;
@@ -233,13 +359,16 @@ async function main(): Promise<void> {
       await showPack();
       break;
     default:
-      log.info("usage: v3 <doctor|preview voice|make|batch|cost|status|pack>");
+      log.info("usage: v3 <doctor|preview voice|make|batch|daily|schedule|unschedule|cost|status|pack>");
       process.stdout.write(`  doctor              check ffmpeg, Fireworks, images, voice\n`);
       process.stdout.write(`  preview voice [id]  render a voice sample to listen to\n`);
       process.stdout.write(`  make [--from s]     produce one video (resumable by stage)\n`);
       process.stdout.write(`       [--topic "…"]  your own subject instead of a picked one\n`);
       process.stdout.write(`       [--code e007]  write into a specific video folder\n`);
-      process.stdout.write(`  batch -n 2          produce several videos\n`);
+      process.stdout.write(`  batch -n 2          produce several videos (stops on the first failure)\n`);
+      process.stdout.write(`  daily [--count 5]   make today's quota, resuming unfinished work\n`);
+      process.stdout.write(`  schedule [--time 06:00] [--count 5]   run daily automatically every day\n`);
+      process.stdout.write(`  unschedule          remove the scheduled task\n`);
       process.stdout.write(`  cost                per-video spend breakdown\n`);
       process.stdout.write(`  status              recent videos and their state\n`);
       process.stdout.write(`  pack <code>         title, description and tags for upload\n`);

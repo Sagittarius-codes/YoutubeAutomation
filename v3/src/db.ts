@@ -109,10 +109,50 @@ export function spendForVideo(code: string): { usd: number; calls: number } {
   return { usd: Number(row?.usd ?? 0), calls: Number(row?.calls ?? 0) };
 }
 
+/**
+ * "Today" is the local calendar day, not the UTC one.
+ *
+ * The old version compared against `toISOString()`, so a run at 02:00 in Pakistan
+ * counted against the previous UTC day and the daily cap reset mid-morning. SQLite's
+ * `localtime` modifier converts the stored UTC timestamps to the machine's day.
+ */
+export function localDay(): string {
+  const row = get<{ day: string }>("SELECT date('now', 'localtime') AS day");
+  return row?.day ?? new Date().toISOString().slice(0, 10);
+}
+
 export function spendToday(): number {
-  const day = new Date().toISOString().slice(0, 10);
-  const row = get<{ usd: number | null }>("SELECT SUM(usd) AS usd FROM costs WHERE SUBSTR(at, 1, 10) = ?", day);
+  const row = get<{ usd: number | null }>(
+    "SELECT SUM(usd) AS usd FROM costs WHERE date(at, 'localtime') = date('now', 'localtime')",
+  );
   return Number(row?.usd ?? 0);
+}
+
+/**
+ * How many videos this run has finished today, and which codes they were.
+ *
+ * Counted from the videos table rather than from the filesystem so a deleted folder
+ * cannot inflate the count, and a video that failed mid-way still counts as an attempt
+ * only if it reached `qc_passed` or `needs_edit`.
+ */
+export function madeToday(): { count: number; codes: string[] } {
+  const rows = all<{ code: string }>(
+    `SELECT code FROM videos
+     WHERE date(created_at, 'localtime') = date('now', 'localtime')
+       AND state IN ('qc_passed', 'needs_edit')
+     ORDER BY code`,
+  );
+  return { count: rows.length, codes: rows.map((row) => row.code) };
+}
+
+/** Codes that were started today but never finished, so a retry can reuse them. */
+export function unfinishedToday(): string[] {
+  return all<{ code: string }>(
+    `SELECT code FROM videos
+     WHERE date(created_at, 'localtime') = date('now', 'localtime')
+       AND state = 'in_progress'
+     ORDER BY code`,
+  ).map((row) => row.code);
 }
 
 export function spendTotal(): number {

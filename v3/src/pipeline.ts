@@ -107,7 +107,22 @@ export async function make(options: MakeOptions = {}): Promise<string> {
     const imageLog: { idx: number; prompt: string; provider: string; file: string }[] = [];
     for (const [i, shot] of photoShots.entries()) {
       const seed = 1000 + shot.idx * 37 + i;
-      const result = await generateImage(shot.image_prompt, seed, code);
+      let result: Awaited<ReturnType<typeof generateImage>>;
+      try {
+        result = await generateImage(shot.image_prompt, seed, code);
+      } catch (error) {
+        // One image that never arrives must not sink the video.
+        //
+        // Pollinations' free tier is per-IP, so a busy shared connection can exhaust it
+        // even with correct pacing. A text plate is a perfectly good shot; losing the
+        // whole video (and the script, voice and render already paid for) is not.
+        const reason = error instanceof Error ? error.message : String(error);
+        log.warn(`images: shot ${shot.idx} failed (${reason.slice(0, 120)}); falling back to a quote shot`);
+        shot.kind = "quote";
+        shot.image_prompt = "";
+        shot.overlay = shot.overlay || "…";
+        continue;
+      }
       const quality = await imageQuality(result.file);
       if (!quality.ok) {
         log.warn(`images: shot ${shot.idx} rejected (${quality.reason}); falling back to a quote shot`);

@@ -8,20 +8,27 @@ import type { Manifest } from "./manifest.ts";
 import { log } from "./log.ts";
 
 let cachedBundle: string | null = null;
+let cachedForCode: string | null = null;
 
 /**
- * Bundles the Remotion project once per process. v2 re-bundled on every render,
- * which alone cost minutes per video.
+ * Bundles the Remotion project, reusing the result for the same video.
+ *
+ * The bundle *copies* the public dir at bundle time, so a bundle built for e001 does not
+ * contain the shot files staged for e002 — reusing it makes every video after the first
+ * fail with "Error loading image ... shot-00.jpg". The old one-video-per-process flow
+ * hid this. Bundling costs ~2-3 s, which is nothing next to a render, so it is keyed on
+ * the video code and rebuilt whenever that changes.
  */
-async function getBundle(): Promise<string> {
-  if (cachedBundle && existsSync(cachedBundle)) return cachedBundle;
-  log.info("render: bundling Remotion project (first run only)");
+async function getBundle(code: string): Promise<string> {
+  if (cachedBundle && cachedForCode === code && existsSync(cachedBundle)) return cachedBundle;
+  log.info("render: bundling Remotion project");
   const started = Date.now();
   cachedBundle = await bundle({
     entryPoint: path.join(ROOT, "remotion", "index.ts"),
     publicDir: PUBLIC_DIR,
     onProgress: () => {},
   });
+  cachedForCode = code;
   log.ok(`render: bundled in ${((Date.now() - started) / 1000).toFixed(1)}s`);
   return cachedBundle;
 }
@@ -53,7 +60,7 @@ function stageAssets(manifest: Manifest, assets: Map<number, string>): Manifest 
 export async function renderVideo(input: RenderInput): Promise<{ file: string; seconds: number }> {
   const cfg = config();
   const manifest = stageAssets(input.manifest, input.assets);
-  const serveUrl = await getBundle();
+  const serveUrl = await getBundle(manifest.code);
 
   // One browser instance is shared by selectComposition and renderMedia.
   //

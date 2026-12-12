@@ -9,6 +9,12 @@
   },
   "scripts": {
     "v3": "tsx src/main.ts",
+    "make": "tsx src/main.ts make",
+    "daily": "tsx src/main.ts daily",
+    "schedule": "tsx src/main.ts schedule",
+    "unschedule": "tsx src/main.ts unschedule",
+    "doctor": "tsx src/main.ts doctor",
+    "status": "tsx src/main.ts status",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },
