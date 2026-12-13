@@ -268,6 +268,9 @@ async function daily(): Promise<void> {
   const cfg = config();
   const target = countFlag("count", 5);
   const mock = has("mock");
+  // Publishing is on by default, matching `schedule`, so a hand-run `npm run daily`
+  // behaves the same as the 10 PM task. Opt out with --no-publish.
+  const publishing = !has("no-publish");
 
   // The budget guard throws BudgetError from inside make(); catching it here stops the
   // whole run rather than burning through five failures that all say the same thing.
@@ -279,7 +282,7 @@ async function daily(): Promise<void> {
     log.ok("daily: quota already met for today");
     // A second run in the day is still useful when publishing is on: reels made earlier
     // (or a run that died before upload) get pushed without making anything new.
-    if (has("publish")) await publishPending();
+    if (publishing) await publishPending();
     return;
   }
 
@@ -327,7 +330,7 @@ async function daily(): Promise<void> {
 
   const met = done.count + produced >= target;
   if (!met) process.exitCode = 1;
-  if (has("publish")) {
+  if (publishing) {
     // Uploads everything in qc_passed, which includes any backlog from earlier days.
     await publishPending();
   } else if (produced) {
