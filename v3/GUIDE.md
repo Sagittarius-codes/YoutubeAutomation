@@ -201,8 +201,9 @@ States you will see:
 | State | Meaning |
 |---|---|
 | `in_progress` | started, not finished — re-run it to resume |
-| `qc_passed` | rendered and passed every file check |
+| `qc_passed` | rendered and passed every file check (not yet uploaded) |
 | `needs_edit` | rendered, but QC found a problem (usually a short/long duration) |
+| `published` | uploaded to YouTube — `publish.json` has the video id and URL |
 
 ### The upload pack
 
@@ -226,9 +227,80 @@ copy.
 | `description.txt` | description + hashtags, ready to paste |
 | `metadata.json` | title, description, tags, hashtags as structured data |
 
-> **v3 does not upload.** It stops at the upload-ready pack, by design — a human decides
-> what goes on the channel. Upload the `.mp4`, paste `description.txt`, set `thumbnail.jpg`
-> as the custom thumbnail.
+Auto-upload replaces this section — see **4b. Publishing to YouTube** below. Use the pack
+when you want to post by hand, or to check what will be uploaded before it goes.
+
+---
+
+## 4b. Publishing to YouTube
+
+v3 can upload for you. It reuses the YouTube login the v2 agent already stored at
+`data/youtube-token.json`, so there is no second sign-in.
+
+### One-time check
+
+```powershell
+cd v3
+node --input-type=module -e "const t=JSON.parse(require('fs').readFileSync('../data/youtube-token.json','utf8')); console.log(t.refresh_token ? 'login ok' : 'no refresh token')"
+```
+
+If there is no token, sign in once from the repo root:
+
+```powershell
+node agent.mjs login
+```
+
+### Upload one reel
+
+```powershell
+npm run v3 -- publish e016
+```
+
+It uploads the video, sets the title, description (hashtags already appended), tags and
+thumbnail, and records the result in `v3/data/e016/publish.json`.
+
+### Upload everything not yet posted
+
+```powershell
+npm run v3 -- publish
+```
+
+Every reel still in the `qc_passed` state goes up. This is how you clear a backlog. A
+successful upload flips the reel to `published`, so running it twice never double-posts.
+
+### Publish automatically every day
+
+```powershell
+npm run schedule -- --time 22:00 --count 5
+```
+
+`schedule` includes publishing by default. The generated `run-daily.cmd` runs
+`daily --count 5 --publish --privacy private`, so the 10 PM task makes five reels *and*
+uploads them. Add `--no-publish` to schedule production only.
+
+### Privacy
+
+| Flag | Result |
+|---|---|
+| *(default)* `--privacy private` | uploaded, visible only to you |
+| `--privacy unlisted` | anyone with the link |
+| `--privacy public` | visible to everyone |
+
+Find a video's idea for a title before it goes: `npm run v3 -- pack e016`.
+
+### Schedule instead of posting now
+
+```powershell
+npm run v3 -- publish e016 --at "2026-12-09T18:00:00Z"
+```
+
+> **The API-audit limit is the one thing that can still surprise you.** A Google Cloud
+> project that has not passed YouTube's API audit cannot publish public or scheduled
+> videos: YouTube forces the upload to **private** and ignores `publishAt`. v3 reports the
+> privacy YouTube actually returned, so if you asked for public and the log says private,
+> that is why — not a bug. Request the audit at
+> https://support.google.com/youtube/contact/yt_api_form, or flip each video to Public in
+> Studio until it clears.
 
 ---
 
