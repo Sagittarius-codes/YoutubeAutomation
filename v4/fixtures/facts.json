@@ -1,0 +1,86 @@
+{
+  "topic": "why the ocean is blue",
+  "sources": [
+    {
+      "id": "src_1",
+      "title": "NOAA Ocean Explorer — Why is the ocean blue?",
+      "url": "https://oceanexplorer.noaa.gov/facts/why-blue.html"
+    },
+    {
+      "id": "src_2",
+      "title": "NASA Earth Observatory — Ocean color",
+      "url": "https://earthobservatory.nasa.gov/features/OceanColor"
+    },
+    {
+      "id": "src_3",
+      "title": "Smithsonian Ocean — Water and light",
+      "url": "https://ocean.si.edu/ocean-life/water-and-light"
+    }
+  ],
+  "claims": [
+    {
+      "id": "f01",
+      "statement": "Water absorbs red wavelengths far more strongly than blue ones.",
+      "verdict": "verified",
+      "sourceIds": ["src_1", "src_3"]
+    },
+    {
+      "id": "f02",
+      "statement": "Red light is almost entirely absorbed within the first ten metres of clear ocean water.",
+      "verdict": "verified",
+      "sourceIds": ["src_1", "src_3"],
+      "numberOrDate": "10 m"
+    },
+    {
+      "id": "f03",
+      "statement": "Blue light scatters more than any other visible wavelength in water.",
+      "verdict": "verified",
+      "sourceIds": ["src_2"]
+    },
+    {
+      "id": "f04",
+      "statement": "Around 70 percent of the ocean is dark enough that no blue colour is visible to a diver.",
+      "verdict": "verified",
+      "sourceIds": ["src_2"],
+      "numberOrDate": "70%"
+    },
+    {
+      "id": "f05",
+      "statement": "The sky does not make the ocean blue; a grey overcast ocean is still blue when seen from below.",
+      "verdict": "verified",
+      "sourceIds": ["src_1"]
+    },
+    {
+      "id": "f06",
+      "statement": "Chlorophyll from phytoplankton shifts open-ocean colour toward green in high-nutrient water.",
+      "verdict": "verified",
+      "sourceIds": ["src_2"]
+    },
+    {
+      "id": "f07",
+      "statement": "Satellites map ocean colour in nanometres of reflected light, not in what a sailor would call blue.",
+      "verdict": "verified",
+      "sourceIds": ["src_2"]
+    },
+    {
+      "id": "f08",
+      "statement": "Water is barely tinted at the surface, so the same blue you see in the sea is not a strong pigment.",
+      "verdict": "verified",
+      "sourceIds": ["src_3"]
+    },
+    {
+      "id": "f09",
+      "statement": "Some researchers argue that a small fraction of ocean blue is reflected sky colour at very shallow angles.",
+      "verdict": "uncertain",
+      "sourceIds": ["src_1"],
+      "numberOrDate": "very shallow angles"
+    },
+    {
+      "id": "f10",
+      "statement": "Seawater's absorption spectrum is measured in metres of path length, so a bathtub never shows the effect.",
+      "verdict": "verified",
+      "sourceIds": ["src_3", "src_1"],
+      "numberOrDate": "metres"
+    }
+  ]
+}

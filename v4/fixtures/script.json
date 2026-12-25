@@ -1,0 +1,188 @@
+{
+  "title": "Why the ocean is blue",
+  "hook": "The ocean is not a mirror for the sky, and the proof is that a grey sky still sits on a blue sea.",
+  "estimatedSeconds": 700,
+  "scenes": [
+    {
+      "section": "hook",
+      "narration": "The ocean is not a mirror for the sky. If it were, a grey afternoon would give you a grey sea, and it does not. Stand under a flat white sky and the water is still that impossible blue. So something inside the water is making the colour, not borrowing it from above. And once you see what it is doing, you cannot stop noticing it.",
+      "factIds": [
+        "f05"
+      ],
+      "visualType": "title_hook",
+      "pauseAfterSec": 0.5
+    },
+    {
+      "section": "setup",
+      "narration": "Here is the ordinary explanation, and why it is only half true. Sunlight on a calm surface does reflect, and at a very shallow angle that reflection is strong enough to matter. But reflection returns the colour of the thing above you. A red building beside a lake paints a red streak on the water, and a grey sky paints a grey one. So reflection can explain a highlight. It cannot explain why the whole body of the sea goes on being blue when the sky has stopped cooperating.",
+      "factIds": [
+        "f05"
+      ],
+      "visualType": "compare_split",
+      "pauseAfterSec": 0.35
+    },
+    {
+      "section": "mechanism",
+      "narration": "The real mechanism starts with what water does to light. Sunlight arrives carrying every visible wavelength at once, from long red waves through to short blue ones. Water absorbs them, but it does not absorb them equally. It is a filter, and it is a filter with a strong preference. Red is eaten first, almost completely, long before anything else is touched.",
+      "factIds": [
+        "f01"
+      ],
+      "visualType": "node_flow",
+      "pauseAfterSec": 0.35
+    },
+    {
+      "section": "mechanism",
+      "narration": "Put numbers on that preference and the picture gets sharp. Red light is essentially gone within the first ten metres of clear ocean water. Orange follows, then yellow, then green. That is why a diver's blood looks green at depth. It is why underwater photographs taken at fifty metres come back blue and nothing else, and why divers carry torches for the colour rather than for the brightness.",
+      "factIds": [
+        "f02",
+        "f01"
+      ],
+      "visualType": "bar_chart",
+      "pauseAfterSec": 0.35
+    },
+    {
+      "section": "escalation",
+      "narration": "Now the part that surprises people. Blue is not the strongest colour left because water favours it. Blue is simply what survives. By the time the light has been stripped of everything warm, the only wavelength still travelling is the short blue one, and an entire ocean's worth of it is scattered through the whole volume of the sea and sent back up toward you.",
+      "factIds": [
+        "f03"
+      ],
+      "visualType": "stat_hero",
+      "pauseAfterSec": 0.35
+    },
+    {
+      "section": "escalation",
+      "narration": "That reframes the whole question. The sea is not painted blue. It is lit from within by the leftovers of white light. Every wave you have ever watched is showing you the exact wavelength that water could not absorb fast enough, which means the colour you are looking at is a measurement, not a decoration.",
+      "factIds": [
+        "f03",
+        "f01"
+      ],
+      "visualType": "node_flow",
+      "pauseAfterSec": 0.35
+    },
+    {
+      "section": "mechanism",
+      "narration": "There is a second colour at work too, and it explains why some seas are not blue at all. Where the water carries a dense bloom of phytoplankton, the chlorophyll in those cells absorbs blue and reflects green. Those are the ribbons you see from orbit off a coast, and they are not a trick of the light. They are farming, on a continental scale.",
+      "factIds": [
+        "f06"
+      ],
+      "visualType": "compare_split",
+      "pauseAfterSec": 0.35
+    },
+    {
+      "section": "escalation",
+      "narration": "Here is where the intuition breaks down again. Around seventy percent of the ocean is dark enough that a diver sees no blue at all. The colour is not a property of the sea everywhere. It is a property of the upper few metres, the thin skin where the last of the blue is still close enough to the surface to bounce back out to you. Below that line, the water is simply black.",
+      "factIds": [
+        "f04",
+        "f03"
+      ],
+      "visualType": "timeline",
+      "pauseAfterSec": 0.35
+    },
+    {
+      "section": "escalation",
+      "narration": "So the blue is shallower than it looks, and stranger than it looks. What you are seeing is not the depth of the ocean. It is the depth the light could still escape from. Everything below that is a darkness that has never been photographed without a lamp, and the boundary between the two is only a few tens of metres down.",
+      "factIds": [
+        "f04"
+      ],
+      "visualType": "node_flow",
+      "pauseAfterSec": 0.35
+    },
+    {
+      "section": "mechanism",
+      "narration": "Satellites do not see what a sailor sees, and that difference is instructive. An ocean-colour instrument reads the exact wavelength coming off the surface, in nanometres, and turns it into a number. A chart built from those numbers looks nothing like the sea from a boat. The instrument is measuring the same effect, but it has no word for blue, and it does not need one.",
+      "factIds": [
+        "f07"
+      ],
+      "visualType": "code_focus",
+      "pauseAfterSec": 0.35
+    },
+    {
+      "section": "mechanism",
+      "narration": "The effect also needs distance before it will appear. A glass of seawater is close to colourless, because the light has crossed only a few centimetres of water and almost nothing has been absorbed. A swimming pool looks blue for exactly the same reason the sea does, and a bathtub does not. You need metres of water in the path before the filter has done enough work to be visible.",
+      "factIds": [
+        "f10",
+        "f08"
+      ],
+      "visualType": "bar_chart",
+      "pauseAfterSec": 0.35
+    },
+    {
+      "section": "mechanism",
+      "narration": "That is the test that settles it. If the blue came from the sky, a shallow tray of seawater under a grey sky would still be blue. It is not. The colour arrives with thickness. Every centimetre of water adds to it, which is why the open ocean is a deeper blue than a rock pool, and why the effect is a property of the volume rather than the surface.",
+      "factIds": [
+        "f10",
+        "f08"
+      ],
+      "visualType": "stat_hero",
+      "pauseAfterSec": 0.35
+    },
+    {
+      "section": "mechanism",
+      "narration": "There is a neat way to feel this without a laboratory. Red light disappears first, so a red object loses its colour before a blue one does. Photographers who work underwater carry red filters for exactly that reason, and the filters are not correcting the camera. They are putting back a colour the water removed.",
+      "factIds": [
+        "f01",
+        "f02"
+      ],
+      "visualType": "compare_split",
+      "pauseAfterSec": 0.35
+    },
+    {
+      "section": "mechanism",
+      "narration": "Also worth knowing is that the absorption is not a gentle fade. Over ten metres it is close to absolute for the warm end of the spectrum. That is a short distance, shorter than a bus, and yet it is long enough to strip a beam of sunlight down to the cold end of the rainbow before it has reached anything worth looking at.",
+      "factIds": [
+        "f02"
+      ],
+      "visualType": "bar_chart",
+      "pauseAfterSec": 0.35
+    },
+    {
+      "section": "escalation",
+      "narration": "This is the point where the sea stops being a surface and starts being a volume. You are not looking at a blue film lying on the water. You are looking into a stack of metres, each one adding a little more absorption, each one handing back a little more of the short-wavelength light that made it through. The blue deepens with distance because the filter keeps working on the way back up.",
+      "factIds": [
+        "f03",
+        "f10"
+      ],
+      "visualType": "node_flow",
+      "pauseAfterSec": 0.35
+    },
+    {
+      "section": "escalation",
+      "narration": "And that is why the colour changes as you go out. A harbour is greener, an open ocean is bluer, and a deep channel between two reefs can look almost violet in the late afternoon. None of those are different waters obeying different rules. They are the same rule, with a different number of metres in the path.",
+      "factIds": [
+        "f06",
+        "f10"
+      ],
+      "visualType": "timeline",
+      "pauseAfterSec": 0.35
+    },
+    {
+      "section": "mechanism",
+      "narration": "There is a limit to hold in mind as well. The effect is measured against a reference, and the reference is the water itself rather than the eye. Two people on the same boat can disagree about whether the sea is turquoise or steel, and neither of them is lying. The wavelength is fixed. The name for it is not.",
+      "factIds": [
+        "f07"
+      ],
+      "visualType": "quote_callout",
+      "pauseAfterSec": 0.35
+    },
+    {
+      "section": "payoff",
+      "narration": "Some researchers will still argue that a small fraction of the blue at very shallow angles is reflected sky. They are not wrong. They are simply accounting for a few percent of what you see. The overwhelming majority of it is the water taking the warmth out of the light and handing back what is left.",
+      "factIds": [
+        "f09",
+        "f01"
+      ],
+      "visualType": "quote_callout",
+      "pauseAfterSec": 0.4
+    },
+    {
+      "section": "outro",
+      "narration": "So the sea is not blue because it copies the sky. It is blue because the water has eaten every other colour in the beam. What reaches your eye is the light water refused to keep. The next time you see a grey sky over a blue sea, you are looking straight into the inside of the water. The sky was never involved. It only ever lent you the light.",
+      "factIds": [
+        "f05",
+        "f02"
+      ],
+      "visualType": "title_hook",
+      "pauseAfterSec": 0.5
+    }
+  ]
+}

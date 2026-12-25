@@ -1,3 +1,49 @@
-data/
-.env
+# Dependencies
 node_modules/
+**/node_modules/
+
+# Secrets & OAuth tokens — never commit
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+**/youtube-token.json
+*token*.json
+*credentials*.json
+
+# Runtime data, databases, caches & generated outputs
+data/
+**/data/
+*.db
+*.db-wal
+*.db-shm
+*.log
+
+# Large local media & temp files
+*.mp4
+*.mov
+*.mkv
+*.wav
+*.mp3
+*.tmp
+temp/
+tmp/
+dist/
+build/
+
+# Python / Colab local artifacts
+__pycache__/
+*.pyc
+.venv/
+.ipynb_checkpoints/
+
+# Editor / OS / local agent scratch
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+.claude/
+.freebuff/
+.cloud-attachments/
