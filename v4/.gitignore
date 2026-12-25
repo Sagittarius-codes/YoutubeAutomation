@@ -1,0 +1,5 @@
+# Runtime state and outputs — never committed.
+data/
+# Local overrides only; the shared keys live in the repo-root .env.
+.env
+node_modules/

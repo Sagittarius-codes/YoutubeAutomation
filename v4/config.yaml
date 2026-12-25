@@ -1,0 +1,100 @@
+# LogicWeird v4 — long-form animated explainer pipeline.
+# Prices verified 2026-12-26 against Fireworks serverless pricing (USD per million tokens).
+# Every number here is measured or a hard stop, never advisory.
+
+channel:
+  name: LogicWeird
+  handle: "@LogicWeird"
+
+models:
+  # Strong tier: strictly 1–2 calls per video (final narration script, optional title polish).
+  strong: accounts/fireworks/models/glm-5p3
+  # Fast tier: everything mechanical — claims, scene props, packaging, chapters, SEO.
+  fast: accounts/fireworks/models/glm-5p3-flash
+
+prices:
+  # GLM 5.3:       $1.40 in / $4.40 out per Mtok
+  strong_in_per_mtok: 1.40
+  strong_out_per_mtok: 4.40
+  # GLM 5.3 Flash: $0.15 in / $0.50 out per Mtok
+  fast_in_per_mtok: 0.15
+  fast_out_per_mtok: 0.50
+
+budget:
+  # Persisted in SQLite and re-read on every call, so caps survive crashes and restarts.
+  credits_usd: 20.00
+  max_usd_per_video: 0.25
+  daily_cap_usd: 1.00
+  max_llm_calls_per_video: 16
+
+video:
+  width: 1920
+  height: 1080
+  fps: 30
+  crf: 18
+  target_seconds: 600
+  min_seconds: 480
+  max_seconds: 720
+  words_per_second: 2.6
+
+audio:
+  sample_rate: 48000
+  channels: 2
+  loudness_lufs: -14
+  true_peak_db: -1.5
+  music_gain: 0.16
+  duck: 0.7
+
+render:
+  # One browser, one scene at a time: 8 GB DDR5 has no headroom for parallel Chromium.
+  concurrency: 1
+  viewport_width: 1920
+  viewport_height: 1080
+  device_scale_factor: 1
+
+qa:
+  # Sample points as fractions of each scene's measured duration.
+  checkpoints: [0.25, 0.50, 0.75]
+  min_body_font_px: 24
+  min_label_font_px: 18
+  safe_width_px: 1800
+  safe_height_px: 1000
+  vlm_qa: false
+
+research:
+  # Tavily is optional. With no key, claims are marked "uncertain" rather than guessed
+  # at, and the script stage is told which numbers it may not state.
+  search_enabled: true
+  max_searches_per_video: 3
+  results_per_search: 4
+  timeout_ms: 30000
+
+script:
+  # Retention structure. A scene that covers one of these timestamps must be an
+  # `escalation` beat, so the narration re-engages at the points where long-form
+  # retention typically collapses.
+  reengage_at_seconds: [180, 360]
+  reengage_tolerance_seconds: 60
+  # How far the narration's word-count-derived length may sit outside
+  # [min_seconds, max_seconds] before the gate flags it.
+  duration_tolerance_seconds: 90
+
+thumbnails:
+  # 1280x720 is YouTube's recommended size; 160 is the width the mobile feed renders.
+  width: 1280
+  height: 720
+  mobile_width: 160
+  mobile_gap: 8
+
+paths:
+  data: data
+  templates: templates
+  fixtures: fixtures
+
+llm:
+  # Provider-agnostic: any OpenAI-compatible chat-completions endpoint works.
+  base_url: https://api.fireworks.ai/inference/v1/chat/completions
+  timeout_ms: 120000
+  # Only these zero-token transport failures get exponential backoff. Everything else halts.
+  transient_statuses: [429, 500, 502, 503, 504]
+  transient_attempts: 3

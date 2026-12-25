@@ -1,0 +1,31 @@
+{
+  "name": "logicweird-v4",
+  "version": "4.0.0",
+  "private": true,
+  "type": "module",
+  "description": "LogicWeird v4 — long-form animated explainers (8–12 min, 1920×1080)",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "v4": "tsx src/cli.ts",
+    "doctor": "tsx src/cli.ts doctor",
+    "status": "tsx src/cli.ts status",
+    "cost": "tsx src/cli.ts cost",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "ffmpeg-static": "^5.3.0",
+    "ffprobe-static": "^3.1.0",
+    "sharp": "^0.34.4",
+    "yaml": "^2.9.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^24.7.2",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.7"
+  }
+}
